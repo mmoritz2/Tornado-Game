@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Star Ranch - Horse Paradise</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="game-container">
+        <!-- Title Screen -->
+        <div id="title-screen" class="screen active">
+            <div class="title-content">
+                <h1 class="game-title">🐴 Star Ranch 🌟</h1>
+                <h2 class="subtitle">Horse Paradise</h2>
+                <div class="title-horse"></div>
+                <div class="menu-buttons">
+                    <button id="new-game-btn" class="menu-btn">New Game</button>
+                    <button id="continue-btn" class="menu-btn" style="display: none;">Continue</button>
+                    <button id="how-to-play-btn" class="menu-btn secondary">How to Play</button>
+                </div>
+            </div>
+            <div class="floating-stars"></div>
+        </div>
+
+        <!-- Name Input Screen -->
+        <div id="name-screen" class="screen">
+            <div class="panel name-panel">
+                <h2>Welcome to Star Ranch!</h2>
+                <p>What should we call you, rancher?</p>
+                <input type="text" id="player-name" placeholder="Enter your name" maxlength="20">
+                <p>And what will you name your ranch?</p>
+                <input type="text" id="ranch-name" placeholder="Enter ranch name" maxlength="25">
+                <button id="start-adventure-btn" class="btn primary">Start Your Adventure!</button>
+            </div>
+        </div>
+
+        <!-- Main Game Screen -->
+        <div id="game-screen" class="screen">
+            <!-- Top Bar -->
+            <div id="top-bar">
+                <div class="resource-display">
+                    <div class="resource" id="coins-display">
+                        <span class="resource-icon">🪙</span>
+                        <span class="resource-value">1000</span>
+                    </div>
+                    <div class="resource" id="gems-display">
+                        <span class="resource-icon">💎</span>
+                        <span class="resource-value">10</span>
+                    </div>
+                    <div class="resource" id="energy-display">
+                        <span class="resource-icon">⚡</span>
+                        <span class="resource-value">100/100</span>
+                    </div>
+                </div>
+                <div class="ranch-info">
+                    <span id="ranch-name-display">My Ranch</span>
+                    <span id="level-display">Level 1</span>
+                </div>
+                <div class="top-buttons">
+                    <button id="settings-btn" class="icon-btn">⚙️</button>
+                    <button id="save-btn" class="icon-btn">💾</button>
+                </div>
+            </div>
+
+            <!-- Main Content Area -->
+            <div id="main-content">
+                <!-- Ranch View (Canvas) -->
+                <canvas id="ranch-canvas"></canvas>
+
+                <!-- Horse Info Overlay -->
+                <div id="horse-info-overlay" class="overlay hidden">
+                    <div class="overlay-content horse-detail">
+                        <button class="close-btn">&times;</button>
+                        <div class="horse-portrait" id="detail-portrait"></div>
+                        <div class="horse-details">
+                            <h2 id="detail-name">Horse Name</h2>
+                            <p id="detail-breed" class="breed-tag">Breed</p>
+                            <div class="stats-grid" id="detail-stats"></div>
+                            <div class="mood-display">
+                                <span>Mood:</span>
+                                <div class="mood-bar" id="detail-mood"></div>
+                            </div>
+                            <div class="needs-display" id="detail-needs"></div>
+                            <div class="action-buttons" id="detail-actions"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Navigation -->
+            <div id="bottom-nav">
+                <button class="nav-btn active" data-view="ranch">
+                    <span class="nav-icon">🏠</span>
+                    <span class="nav-label">Ranch</span>
+                </button>
+                <button class="nav-btn" data-view="horses">
+                    <span class="nav-icon">🐴</span>
+                    <span class="nav-label">Horses</span>
+                </button>
+                <button class="nav-btn" data-view="shop">
+                    <span class="nav-icon">🛒</span>
+                    <span class="nav-label">Shop</span>
+                </button>
+                <button class="nav-btn" data-view="training">
+                    <span class="nav-icon">🏆</span>
+                    <span class="nav-label">Training</span>
+                </button>
+                <button class="nav-btn" data-view="competitions">
+                    <span class="nav-icon">🎪</span>
+                    <span class="nav-label">Events</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Horses Panel -->
+        <div id="horses-panel" class="side-panel hidden">
+            <div class="panel-header">
+                <h2>🐴 My Horses</h2>
+                <button class="close-panel-btn">&times;</button>
+            </div>
+            <div class="panel-content">
+                <div class="horse-filters">
+                    <button class="filter-btn active" data-filter="all">All</button>
+                    <button class="filter-btn" data-filter="needs-care">Needs Care</button>
+                    <button class="filter-btn" data-filter="ready">Ready</button>
+                </div>
+                <div id="horses-list" class="horses-grid"></div>
+            </div>
+        </div>
+
+        <!-- Shop Panel -->
+        <div id="shop-panel" class="side-panel hidden">
+            <div class="panel-header">
+                <h2>🛒 Ranch Shop</h2>
+                <button class="close-panel-btn">&times;</button>
+            </div>
+            <div class="panel-content">
+                <div class="shop-tabs">
+                    <button class="shop-tab active" data-shop="horses">🐴 Horses</button>
+                    <button class="shop-tab" data-shop="buildings">🏗️ Buildings</button>
+                    <button class="shop-tab" data-shop="items">📦 Items</button>
+                    <button class="shop-tab" data-shop="decorations">🌸 Decor</button>
+                </div>
+                <div id="shop-content" class="shop-grid"></div>
+            </div>
+        </div>
+
+        <!-- Training Panel -->
+        <div id="training-panel" class="side-panel hidden">
+            <div class="panel-header">
+                <h2>🏆 Training Grounds</h2>
+                <button class="close-panel-btn">&times;</button>
+            </div>
+            <div class="panel-content">
+                <div class="training-types">
+                    <button class="training-type-btn" data-type="speed">
+                        <span class="training-icon">💨</span>
+                        <span>Speed</span>
+                    </button>
+                    <button class="training-type-btn" data-type="jumping">
+                        <span class="training-icon">🦘</span>
+                        <span>Jumping</span>
+                    </button>
+                    <button class="training-type-btn" data-type="dressage">
+                        <span class="training-icon">💃</span>
+                        <span>Dressage</span>
+                    </button>
+                    <button class="training-type-btn" data-type="stamina">
+                        <span class="training-icon">❤️</span>
+                        <span>Stamina</span>
+                    </button>
+                </div>
+                <div id="training-horse-select"></div>
+                <div id="training-progress" class="hidden"></div>
+            </div>
+        </div>
+
+        <!-- Competitions Panel -->
+        <div id="competitions-panel" class="side-panel hidden">
+            <div class="panel-header">
+                <h2>🎪 Competitions</h2>
+                <button class="close-panel-btn">&times;</button>
+            </div>
+            <div class="panel-content">
+                <div class="competition-list" id="competition-list"></div>
+            </div>
+        </div>
+
+        <!-- Notification Area -->
+        <div id="notification-area"></div>
+
+        <!-- Modal -->
+        <div id="modal" class="modal hidden">
+            <div class="modal-content" id="modal-content"></div>
+        </div>
+    </div>
+
+    <!-- Game Scripts -->
+    <script src="js/data/breeds.js"></script>
+    <script src="js/data/items.js"></script>
+    <script src="js/data/buildings.js"></script>
+    <script src="js/data/competitions.js"></script>
+    <script src="js/core/utils.js"></script>
+    <script src="js/core/storage.js"></script>
+    <script src="js/entities/horse.js"></script>
+    <script src="js/entities/ranch.js"></script>
+    <script src="js/systems/care.js"></script>
+    <script src="js/systems/training.js"></script>
+    <script src="js/systems/competition.js"></script>
+    <script src="js/systems/breeding.js"></script>
+    <script src="js/render/canvas.js"></script>
+    <script src="js/render/horses.js"></script>
+    <script src="js/ui/notifications.js"></script>
+    <script src="js/ui/panels.js"></script>
+    <script src="js/ui/modals.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
