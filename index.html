@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tornado Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(to bottom, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+        }
+
+        #gameCanvas {
+            display: block;
+        }
+
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 18px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            z-index: 100;
+        }
+
+        #ui div {
+            margin: 5px 0;
+        }
+
+        #startScreen, #gameOverScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            z-index: 200;
+        }
+
+        #startScreen h1, #gameOverScreen h1 {
+            font-size: 64px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #00d4ff, 0 0 40px #00d4ff;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { text-shadow: 0 0 20px #00d4ff, 0 0 40px #00d4ff; }
+            to { text-shadow: 0 0 30px #ff6b6b, 0 0 60px #ff6b6b; }
+        }
+
+        #startScreen p, #gameOverScreen p {
+            font-size: 24px;
+            margin: 10px 0;
+            color: #ccc;
+        }
+
+        .btn {
+            margin-top: 30px;
+            padding: 15px 40px;
+            font-size: 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 50px;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(102, 126, 234, 0.6);
+        }
+
+        #finalScore {
+            font-size: 48px;
+            color: #ffd700;
+            margin: 20px 0;
+        }
+
+        .instructions {
+            margin-top: 20px;
+            padding: 20px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .instructions p {
+            font-size: 18px;
+            margin: 8px 0;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div>Score: <span id="score">0</span></div>
+        <div>Power: <span id="power">1</span>x</div>
+        <div>Time: <span id="time">60</span>s</div>
+    </div>
+
+    <div id="startScreen">
+        <h1>TORNADO</h1>
+        <p>Become the ultimate storm!</p>
+        <div class="instructions">
+            <p>Use MOUSE or ARROW KEYS to move</p>
+            <p>Collect debris to grow stronger</p>
+            <p>Destroy buildings for massive points</p>
+            <p>Avoid the red warning zones!</p>
+        </div>
+        <button class="btn" onclick="startGame()">START GAME</button>
+    </div>
+
+    <div id="gameOverScreen" class="hidden">
+        <h1>GAME OVER</h1>
+        <p>Destruction Complete!</p>
+        <div id="finalScore">0</div>
+        <button class="btn" onclick="startGame()">PLAY AGAIN</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set canvas size
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Game state
+        let gameRunning = false;
+        let score = 0;
+        let power = 1;
+        let timeLeft = 60;
+        let mouseX = canvas.width / 2;
+        let mouseY = canvas.height / 2;
+
+        // Tornado
+        const tornado = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            baseRadius: 30,
+            get radius() { return this.baseRadius * Math.sqrt(power); },
+            rotation: 0,
+            particles: []
+        };
+
+        // Game objects
+        let debris = [];
+        let buildings = [];
+        let warningZones = [];
+        let clouds = [];
+        let screenShake = 0;
+
+        // Initialize clouds
+        function initClouds() {
+            clouds = [];
+            for (let i = 0; i < 15; i++) {
+                clouds.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height * 0.4,
+                    width: 100 + Math.random() * 150,
+                    height: 40 + Math.random() * 40,
+                    speed: 0.2 + Math.random() * 0.3,
+                    opacity: 0.3 + Math.random() * 0.3
+                });
+            }
+        }
+
+        // Spawn debris
+        function spawnDebris() {
+            if (debris.length < 30 + power * 5) {
+                const side = Math.floor(Math.random() * 4);
+                let x, y;
+                switch(side) {
+                    case 0: x = Math.random() * canvas.width; y = -20; break;
+                    case 1: x = canvas.width + 20; y = Math.random() * canvas.height; break;
+                    case 2: x = Math.random() * canvas.width; y = canvas.height + 20; break;
+                    case 3: x = -20; y = Math.random() * canvas.height; break;
+                }
+
+                const types = ['leaf', 'branch', 'car', 'cow', 'house'];
+                const type = types[Math.floor(Math.random() * (power > 3 ? 5 : power > 2 ? 4 : 3))];
+                const sizes = { leaf: 8, branch: 15, car: 25, cow: 30, house: 40 };
+                const points = { leaf: 10, branch: 25, car: 100, cow: 150, house: 300 };
+
+                debris.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: (Math.random() - 0.5) * 2,
+                    type,
+                    size: sizes[type],
+                    points: points[type],
+                    rotation: Math.random() * Math.PI * 2,
+                    rotationSpeed: (Math.random() - 0.5) * 0.1
+                });
+            }
+        }
+
+        // Spawn buildings
+        function spawnBuilding() {
+            if (buildings.length < 5 + Math.floor(power / 2)) {
+                const width = 60 + Math.random() * 80;
+                const height = 100 + Math.random() * 200;
+                buildings.push({
+                    x: Math.random() * (canvas.width - width),
+                    y: canvas.height - height,
+                    width,
+                    height,
+                    health: Math.ceil(height / 50),
+                    maxHealth: Math.ceil(height / 50),
+                    color: `hsl(${Math.random() * 40 + 200}, 30%, ${30 + Math.random() * 20}%)`,
+                    windows: []
+                });
+
+                // Add windows
+                const b = buildings[buildings.length - 1];
+                const cols = Math.floor(b.width / 25);
+                const rows = Math.floor(b.height / 35);
+                for (let row = 0; row < rows; row++) {
+                    for (let col = 0; col < cols; col++) {
+                        b.windows.push({
+                            x: b.x + 10 + col * 25,
+                            y: b.y + 15 + row * 35,
+                            lit: Math.random() > 0.4
+                        });
+                    }
+                }
+            }
+        }
+
+        // Spawn warning zones
+        function spawnWarningZone() {
+            if (warningZones.length < 2 && Math.random() < 0.005) {
+                warningZones.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radius: 80 + Math.random() * 60,
+                    timer: 180,
+                    pulse: 0
+                });
+            }
+        }
+
+        // Update tornado particles
+        function updateTornadoParticles() {
+            // Add new particles
+            for (let i = 0; i < 3; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * tornado.radius;
+                tornado.particles.push({
+                    x: tornado.x + Math.cos(angle) * dist,
+                    y: tornado.y + Math.sin(angle) * dist,
+                    angle,
+                    dist,
+                    size: 2 + Math.random() * 4,
+                    life: 1,
+                    speed: 0.05 + Math.random() * 0.05
+                });
+            }
+
+            // Update particles
+            tornado.particles = tornado.particles.filter(p => {
+                p.angle += p.speed;
+                p.dist += 0.5;
+                p.x = tornado.x + Math.cos(p.angle) * p.dist;
+                p.y = tornado.y + Math.sin(p.angle) * p.dist;
+                p.life -= 0.02;
+                return p.life > 0 && p.dist < tornado.radius * 1.5;
+            });
+        }
+
+        // Draw tornado
+        function drawTornado() {
+            ctx.save();
+            ctx.translate(tornado.x, tornado.y);
+
+            // Draw funnel gradient
+            const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, tornado.radius);
+            gradient.addColorStop(0, 'rgba(80, 80, 100, 0.9)');
+            gradient.addColorStop(0.5, 'rgba(60, 60, 80, 0.6)');
+            gradient.addColorStop(1, 'rgba(40, 40, 60, 0.1)');
+
+            ctx.beginPath();
+            ctx.arc(0, 0, tornado.radius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // Draw spiral lines
+            ctx.strokeStyle = 'rgba(200, 200, 220, 0.3)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                for (let angle = 0; angle < Math.PI * 4; angle += 0.1) {
+                    const r = (angle / (Math.PI * 4)) * tornado.radius;
+                    const x = Math.cos(angle + tornado.rotation + i * Math.PI * 0.4) * r;
+                    const y = Math.sin(angle + tornado.rotation + i * Math.PI * 0.4) * r;
+                    if (angle === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+
+            ctx.restore();
+
+            // Draw particles
+            tornado.particles.forEach(p => {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(150, 150, 170, ${p.life * 0.5})`;
+                ctx.fill();
+            });
+        }
+
+        // Draw debris
+        function drawDebris() {
+            debris.forEach(d => {
+                ctx.save();
+                ctx.translate(d.x, d.y);
+                ctx.rotate(d.rotation);
+
+                switch(d.type) {
+                    case 'leaf':
+                        ctx.fillStyle = '#2d5a27';
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, d.size, d.size * 0.6, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        break;
+                    case 'branch':
+                        ctx.strokeStyle = '#5c4033';
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.moveTo(-d.size, 0);
+                        ctx.lineTo(d.size, 0);
+                        ctx.moveTo(d.size * 0.3, 0);
+                        ctx.lineTo(d.size * 0.6, -d.size * 0.4);
+                        ctx.stroke();
+                        break;
+                    case 'car':
+                        ctx.fillStyle = ['#e74c3c', '#3498db', '#f1c40f', '#2ecc71'][Math.floor(d.rotation) % 4];
+                        ctx.fillRect(-d.size, -d.size * 0.4, d.size * 2, d.size * 0.8);
+                        ctx.fillStyle = '#333';
+                        ctx.fillRect(-d.size * 0.7, -d.size * 0.5, d.size * 0.5, d.size * 0.3);
+                        break;
+                    case 'cow':
+                        ctx.fillStyle = '#f5f5f5';
+                        ctx.fillRect(-d.size * 0.8, -d.size * 0.4, d.size * 1.6, d.size * 0.8);
+                        ctx.fillStyle = '#333';
+                        ctx.fillRect(-d.size * 0.5, -d.size * 0.3, d.size * 0.3, d.size * 0.3);
+                        ctx.fillRect(d.size * 0.2, -d.size * 0.3, d.size * 0.3, d.size * 0.3);
+                        break;
+                    case 'house':
+                        ctx.fillStyle = '#c0392b';
+                        ctx.beginPath();
+                        ctx.moveTo(0, -d.size * 0.6);
+                        ctx.lineTo(d.size * 0.5, 0);
+                        ctx.lineTo(-d.size * 0.5, 0);
+                        ctx.fill();
+                        ctx.fillStyle = '#ecf0f1';
+                        ctx.fillRect(-d.size * 0.4, 0, d.size * 0.8, d.size * 0.6);
+                        break;
+                }
+                ctx.restore();
+            });
+        }
+
+        // Draw buildings
+        function drawBuildings() {
+            buildings.forEach(b => {
+                // Building body
+                ctx.fillStyle = b.color;
+                ctx.fillRect(b.x, b.y, b.width, b.height);
+
+                // Damage overlay
+                if (b.health < b.maxHealth) {
+                    ctx.fillStyle = `rgba(0, 0, 0, ${(1 - b.health / b.maxHealth) * 0.5})`;
+                    ctx.fillRect(b.x, b.y, b.width, b.height);
+
+                    // Cracks
+                    ctx.strokeStyle = '#333';
+                    ctx.lineWidth = 2;
+                    for (let i = 0; i < b.maxHealth - b.health; i++) {
+                        ctx.beginPath();
+                        ctx.moveTo(b.x + Math.random() * b.width, b.y + Math.random() * b.height);
+                        ctx.lineTo(b.x + Math.random() * b.width, b.y + Math.random() * b.height);
+                        ctx.stroke();
+                    }
+                }
+
+                // Windows
+                b.windows.forEach(w => {
+                    ctx.fillStyle = w.lit ? '#ffeaa7' : '#2c3e50';
+                    ctx.fillRect(w.x, w.y, 15, 20);
+                });
+
+                // Health bar
+                const healthBarWidth = b.width;
+                const healthPercent = b.health / b.maxHealth;
+                ctx.fillStyle = '#c0392b';
+                ctx.fillRect(b.x, b.y - 10, healthBarWidth, 6);
+                ctx.fillStyle = '#27ae60';
+                ctx.fillRect(b.x, b.y - 10, healthBarWidth * healthPercent, 6);
+            });
+        }
+
+        // Draw warning zones
+        function drawWarningZones() {
+            warningZones.forEach(w => {
+                w.pulse += 0.1;
+                const alpha = 0.3 + Math.sin(w.pulse) * 0.2;
+
+                ctx.beginPath();
+                ctx.arc(w.x, w.y, w.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 0, 0, ${alpha})`;
+                ctx.fill();
+                ctx.strokeStyle = `rgba(255, 100, 100, ${alpha + 0.3})`;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Warning text
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('DANGER!', w.x, w.y);
+                ctx.font = '12px Arial';
+                ctx.fillText(`${Math.ceil(w.timer / 60)}s`, w.x, w.y + 20);
+            });
+        }
+
+        // Draw clouds
+        function drawClouds() {
+            clouds.forEach(c => {
+                ctx.fillStyle = `rgba(200, 200, 220, ${c.opacity})`;
+                ctx.beginPath();
+                ctx.ellipse(c.x, c.y, c.width / 2, c.height / 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(c.x - c.width * 0.3, c.y + 10, c.width * 0.3, c.height * 0.4, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(c.x + c.width * 0.3, c.y + 5, c.width * 0.25, c.height * 0.35, 0, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        // Draw ground
+        function drawGround() {
+            const groundGradient = ctx.createLinearGradient(0, canvas.height - 100, 0, canvas.height);
+            groundGradient.addColorStop(0, '#1a472a');
+            groundGradient.addColorStop(1, '#0d2818');
+            ctx.fillStyle = groundGradient;
+            ctx.fillRect(0, canvas.height - 100, canvas.width, 100);
+
+            // Grass details
+            ctx.strokeStyle = '#2d5a27';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < canvas.width; i += 20) {
+                const sway = Math.sin(Date.now() / 500 + i) * 5;
+                ctx.beginPath();
+                ctx.moveTo(i, canvas.height - 100);
+                ctx.quadraticCurveTo(i + sway, canvas.height - 115, i, canvas.height - 130);
+                ctx.stroke();
+            }
+        }
+
+        // Game update
+        function update() {
+            if (!gameRunning) return;
+
+            // Move tornado toward mouse
+            const dx = mouseX - tornado.x;
+            const dy = mouseY - tornado.y;
+            tornado.x += dx * 0.08;
+            tornado.y += dy * 0.08;
+            tornado.rotation += 0.1;
+
+            // Update clouds
+            clouds.forEach(c => {
+                c.x += c.speed;
+                if (c.x > canvas.width + c.width) c.x = -c.width;
+            });
+
+            // Update tornado particles
+            updateTornadoParticles();
+
+            // Update debris
+            debris.forEach(d => {
+                const dx = tornado.x - d.x;
+                const dy = tornado.y - d.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < tornado.radius * 2) {
+                    // Pull toward tornado
+                    const force = (tornado.radius * 2 - dist) / (tornado.radius * 2);
+                    d.vx += (dx / dist) * force * 0.5;
+                    d.vy += (dy / dist) * force * 0.5;
+                    d.rotationSpeed += force * 0.02;
+                }
+
+                d.x += d.vx;
+                d.y += d.vy;
+                d.rotation += d.rotationSpeed;
+                d.vx *= 0.99;
+                d.vy *= 0.99;
+            });
+
+            // Check debris collection
+            debris = debris.filter(d => {
+                const dx = tornado.x - d.x;
+                const dy = tornado.y - d.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < tornado.radius) {
+                    score += d.points * power;
+                    power += d.points / 500;
+                    screenShake = Math.min(screenShake + 2, 10);
+                    return false;
+                }
+
+                // Remove if off screen
+                return d.x > -50 && d.x < canvas.width + 50 &&
+                       d.y > -50 && d.y < canvas.height + 50;
+            });
+
+            // Update buildings
+            buildings = buildings.filter(b => {
+                const dx = tornado.x - (b.x + b.width / 2);
+                const dy = tornado.y - (b.y + b.height / 2);
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < tornado.radius + b.width / 2 && power >= 2) {
+                    b.health -= 0.05 * power;
+                    screenShake = Math.min(screenShake + 1, 15);
+
+                    if (b.health <= 0) {
+                        score += b.maxHealth * 200;
+                        power += 0.5;
+                        // Spawn debris from destroyed building
+                        for (let i = 0; i < 5; i++) {
+                            debris.push({
+                                x: b.x + Math.random() * b.width,
+                                y: b.y + Math.random() * b.height,
+                                vx: (Math.random() - 0.5) * 5,
+                                vy: (Math.random() - 0.5) * 5,
+                                type: 'branch',
+                                size: 15,
+                                points: 25,
+                                rotation: Math.random() * Math.PI * 2,
+                                rotationSpeed: (Math.random() - 0.5) * 0.2
+                            });
+                        }
+                        return false;
+                    }
+                }
+                return true;
+            });
+
+            // Update warning zones
+            warningZones = warningZones.filter(w => {
+                w.timer--;
+
+                if (w.timer <= 0) {
+                    // Check if tornado is in zone
+                    const dx = w.x - tornado.x;
+                    const dy = w.y - tornado.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < w.radius + tornado.radius) {
+                        power = Math.max(1, power - 1);
+                        screenShake = 20;
+                    }
+                    return false;
+                }
+                return true;
+            });
+
+            // Spawn new objects
+            spawnDebris();
+            if (Math.random() < 0.01) spawnBuilding();
+            spawnWarningZone();
+
+            // Update screen shake
+            screenShake *= 0.9;
+
+            // Update UI
+            document.getElementById('score').textContent = Math.floor(score);
+            document.getElementById('power').textContent = power.toFixed(1);
+        }
+
+        // Draw function
+        function draw() {
+            ctx.save();
+
+            // Apply screen shake
+            if (screenShake > 0.5) {
+                ctx.translate(
+                    (Math.random() - 0.5) * screenShake,
+                    (Math.random() - 0.5) * screenShake
+                );
+            }
+
+            // Clear and draw background
+            const skyGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            skyGradient.addColorStop(0, '#1a1a2e');
+            skyGradient.addColorStop(0.5, '#16213e');
+            skyGradient.addColorStop(1, '#0f3460');
+            ctx.fillStyle = skyGradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw game elements
+            drawClouds();
+            drawGround();
+            drawBuildings();
+            drawWarningZones();
+            drawDebris();
+            drawTornado();
+
+            ctx.restore();
+        }
+
+        // Game loop
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Timer
+        function startTimer() {
+            const timer = setInterval(() => {
+                if (!gameRunning) {
+                    clearInterval(timer);
+                    return;
+                }
+                timeLeft--;
+                document.getElementById('time').textContent = timeLeft;
+
+                if (timeLeft <= 0) {
+                    endGame();
+                    clearInterval(timer);
+                }
+            }, 1000);
+        }
+
+        // Start game
+        function startGame() {
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+
+            // Reset game state
+            score = 0;
+            power = 1;
+            timeLeft = 60;
+            tornado.x = canvas.width / 2;
+            tornado.y = canvas.height / 2;
+            tornado.particles = [];
+            debris = [];
+            buildings = [];
+            warningZones = [];
+            screenShake = 0;
+
+            initClouds();
+
+            // Spawn initial buildings
+            for (let i = 0; i < 3; i++) spawnBuilding();
+
+            gameRunning = true;
+            startTimer();
+        }
+
+        // End game
+        function endGame() {
+            gameRunning = false;
+            document.getElementById('finalScore').textContent = Math.floor(score);
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+        }
+
+        // Input handling
+        canvas.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            mouseX = e.touches[0].clientX;
+            mouseY = e.touches[0].clientY;
+        });
+
+        // Keyboard controls
+        const keys = {};
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+        });
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        setInterval(() => {
+            const speed = 10;
+            if (keys['ArrowLeft'] || keys['a']) mouseX -= speed;
+            if (keys['ArrowRight'] || keys['d']) mouseX += speed;
+            if (keys['ArrowUp'] || keys['w']) mouseY -= speed;
+            if (keys['ArrowDown'] || keys['s']) mouseY += speed;
+
+            mouseX = Math.max(0, Math.min(canvas.width, mouseX));
+            mouseY = Math.max(0, Math.min(canvas.height, mouseY));
+        }, 16);
+
+        // Initialize
+        initClouds();
+        gameLoop();
+    </script>
+</body>
+</html>
