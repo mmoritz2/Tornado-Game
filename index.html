@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tornado Game</title>
+    <meta name="claude:search" content="A 60-second arcade game where the player steers a tornado around a stormy night skyline, by touch, mouse or keyboard. Collect debris to grow, smash buildings for points and avoid red danger zones.">
     <style>
         * {
             margin: 0;
@@ -19,6 +20,7 @@
 
         #gameCanvas {
             display: block;
+            touch-action: none;
         }
 
         #ui {
@@ -120,7 +122,7 @@
         <h1>TORNADO</h1>
         <p>Become the ultimate storm!</p>
         <div class="instructions">
-            <p>Use MOUSE or ARROW KEYS to move</p>
+            <p>Drag your FINGER, or use MOUSE or ARROW KEYS</p>
             <p>Collect debris to grow stronger</p>
             <p>Destroy buildings for massive points</p>
             <p>Avoid the red warning zones!</p>
@@ -206,10 +208,16 @@
                 const sizes = { leaf: 8, branch: 15, car: 25, cow: 30, house: 40 };
                 const points = { leaf: 10, branch: 25, car: 100, cow: 150, house: 300 };
 
+                const heading = Math.atan2(
+                    Math.random() * canvas.height - y,
+                    Math.random() * canvas.width - x
+                );
+                const speed = 2 + Math.random() * 4;
+
                 debris.push({
                     x, y,
-                    vx: (Math.random() - 0.5) * 2,
-                    vy: (Math.random() - 0.5) * 2,
+                    vx: Math.cos(heading) * speed,
+                    vy: Math.sin(heading) * speed,
                     type,
                     size: sizes[type],
                     points: points[type],
@@ -534,7 +542,7 @@
 
                 if (dist < tornado.radius) {
                     score += d.points * power;
-                    power += d.points / 500;
+                    power += d.points / (500 * power);
                     screenShake = Math.min(screenShake + 2, 10);
                     return false;
                 }
@@ -556,7 +564,7 @@
 
                     if (b.health <= 0) {
                         score += b.maxHealth * 200;
-                        power += 0.5;
+                        power += 0.5 / power;
                         // Spawn debris from destroyed building
                         for (let i = 0; i < 5; i++) {
                             debris.push({
@@ -673,6 +681,7 @@
             score = 0;
             power = 1;
             timeLeft = 60;
+            document.getElementById('time').textContent = timeLeft;
             tornado.x = canvas.width / 2;
             tornado.y = canvas.height / 2;
             tornado.particles = [];
@@ -703,11 +712,13 @@
             mouseY = e.clientY;
         });
 
-        canvas.addEventListener('touchmove', (e) => {
+        function handleTouch(e) {
             e.preventDefault();
             mouseX = e.touches[0].clientX;
             mouseY = e.touches[0].clientY;
-        });
+        }
+        canvas.addEventListener('touchstart', handleTouch, { passive: false });
+        canvas.addEventListener('touchmove', handleTouch, { passive: false });
 
         // Keyboard controls
         const keys = {};
