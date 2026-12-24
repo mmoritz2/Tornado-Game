@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tornado Game</title>
-<meta name="claude:search" content="A realistic 3D tornado game. The player steers a volumetric funnel for two minutes across a county of farms, suburbs and a downtown, dragging a finger or using the mouse or arrow keys. Tear up trees, cars, houses and towers, grow from EF0 to EF5 and dodge lightning under a dark rotating storm, with bonus targets, combos, a county map and storm sound. Similar to hole or katamari style growing games.">
+<meta name="claude:search" content="A realistic 3D tornado game. The player steers a volumetric funnel for two minutes across a county of farms, suburbs and a downtown, dragging a finger or using the mouse or arrow keys. Tear up trees, cars, houses and towers, grow from EF0 to EF5 and dodge lightning under a dark rotating storm, with bonus targets, combos, power-ups such as flying sharks, a county map and storm sound. Similar to hole or katamari style growing games.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap">
 <style>
 :root { color-scheme: dark; --sign: #ffd23c; --ink: #17211f; --red: #ff4b33; }
@@ -26,6 +26,14 @@ button#mapBtn { z-index: 2; position: fixed; right: max(18px, env(safe-area-inse
 button#mapBtn.big { width: min(84vw, 70vh); height: min(84vw, 70vh); opacity: .94; }
 #map { width: 100%; height: 100%; display: block; }
 button#mute { position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); min-height: 44px; margin: 0; padding: 11px 16px 9px; border-radius: 10px; font-size: 15px; font-weight: 800; background: #17211fb8; color: #fff; box-shadow: none; }
+#power { position: fixed; top: 82px; left: 50%; transform: translateX(-50%); text-align: center; font-weight: 900; font-size: 21px; pointer-events: none; text-shadow: 0 2px 8px #000b; }
+#powerBar { width: 170px; height: 9px; border-radius: 5px; background: #0008; overflow: hidden; margin-top: 3px; }
+#powerFill { height: 100%; transform-origin: left; }
+button#surge { --k: 0%; position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: 104px; height: 104px; margin: 0; padding: 4px 0 0; border-radius: 50%; font-size: 21px; color: #fff; text-shadow: 0 2px 5px #000c; touch-action: none; background: radial-gradient(circle, #1d2927 57%, #0000 58%), conic-gradient(var(--sign) var(--k), #0009 0); box-shadow: 0 5px 18px #0008; }
+button#surge.ready { color: var(--ink); text-shadow: none; background: radial-gradient(circle, var(--sign) 57%, #0000 58%), conic-gradient(#fff var(--k), #0009 0); }
+@media (prefers-reduced-motion: no-preference) { button#surge.ready { animation: beat .7s ease-in-out infinite alternate; } }
+@keyframes beat { to { transform: translateX(-50%) scale(1.1); } }
+#rank { font-size: clamp(26px, 5vw, 44px); font-weight: 900; color: var(--sign); line-height: 1.1; margin-top: 10px; text-shadow: 0 3px 12px #000a; }
 #combo { font-size: 22px; color: var(--sign); min-height: 28px; margin-top: 6px; }
 #goal { position: fixed; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
 #goalText { background: var(--sign); color: var(--ink); font-weight: 900; font-size: 16px; line-height: 1; padding: 8px 11px 6px; border-radius: 8px; white-space: nowrap; box-shadow: 0 3px 12px #0008; }
@@ -50,16 +58,18 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 </div>
 <button id="mute" class="hidden">Sound on</button>
 <button id="mapBtn" class="hidden" aria-label="Enlarge map"><canvas id="map" width="340" height="340"></canvas></button>
+<div id="power" class="hidden"><div id="powerName"></div><div id="powerBar"><div id="powerFill"></div></div></div>
+<button id="surge" class="hidden" aria-label="Surge: a burst of speed and strength">Surge</button>
 <div id="goal" class="hidden"><span id="goalText"></span><svg id="goalArrow" width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><path d="M2 2h22L13 18z" fill="#ffd23c" stroke="#17211f" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
 <div id="startScreen" class="screen">
   <div><h1>Tornado</h1><p id="intro">You have two minutes and a whole county in your path.</p></div>
   <div>
-    <p>Drag your finger to steer, or use the mouse or arrow keys. Start in the fields with trees and hay, then grow until you can take houses and towers. Hit the yellow targets for extra time, and get out of the red circles before lightning strikes.</p>
+    <p>Drag your finger to steer, or use the mouse or arrow keys. Start in the fields with trees and hay, then grow until you can take houses and towers. Fly through glowing beams for power-ups, tap Surge when it fills, hit the yellow targets for extra time, and get out of the red circles before lightning strikes.</p>
     <button id="start" disabled>Loading</button>
   </div>
 </div>
 <div id="gameOverScreen" class="screen hidden">
-  <div><p id="verdict"></p><div id="final">0</div><p id="report"></p></div>
+  <div><p id="verdict"></p><div id="final">0</div><div id="rank"></div><p id="next"></p><p id="report"></p></div>
   <div><button id="again">Play again</button></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -491,6 +501,8 @@ const TYPES = {
   plank: T(0, 0, .5, model([[box(.24, .1, 3.8), 'planks', '#d3b78c', 0, 0, 0, { flat: 1, tint: 1 }]]), { pool: 260 }),
   sheet: T(0, 0, .8, model([[box(2.4, .1, 3), 'siding', '#fff', 0, 0, 0, { flat: 1, tint: 1 }]]), { pool: 200 }),
   slab: T(0, 0, 1.2, model([[box(4, .22, 3.4), 'shingle', '#fff', 0, 0, 0, { flat: 1, tint: 1 }]]), { pool: 90 }),
+  shark: T(0, 0, 3, model([[ball(1.05, 1.15, 4, 14), 'paint', '#6f8791', 0, 0, 0, { flat: 1 }], [ball(.95, .9, 3.6, 14), 'paint', '#eef1ee', 0, -.38, .1, { flat: 1 }], [profile([[-.9, .8], [.9, .9], [-.7, 2.6]], .3, .08), 'paint', '#5c737d', 0, 0, 0, { flat: 1 }],
+    [profile([[-3.3, 0], [-5, 2.2], [-4.5, .1], [-4.8, -1.3]], .28, .08), 'paint', '#5c737d', 0, 0, 0, { flat: 1 }], ...[-1, 1].flatMap(q => [[box(2.4, .16, 1), 'paint', '#5c737d', q * 1.7, -.45, .7, { rz: -q * .35, ry: q * .5, flat: 1 }], [ball(.13, .13, .13, 6), 'plain', '#050505', q * .74, .3, 2.7, { flat: 1 }]]), [box(1, .16, .5), 'plain', '#8c1f1f', 0, -.72, 3.15, { flat: 1 }], [box(.95, .12, .1), 'plain', '#fff', 0, -.6, 3.42, { flat: 1 }]]), { pool: 46 }),
   chunk: T(0, 0, 1.5, model([[box(2.6, 1.6, 2), 'concrete', '#fff', 0, 0, 0, { flat: 1, tint: 1 }], [box(1.2, 1.2, 2.6), 'concrete', '#ddd', .9, .5, .4, { rz: .5, flat: 1, tint: 1 }]]), { pool: 220 })
 };
 
@@ -588,7 +600,7 @@ function bake(cell) {
 /* objects in motion or lying where they landed */
 const moving = new Set();
 const pools = {};
-for (const k of ['plank', 'sheet', 'slab', 'chunk']) pools[k] = { n: 0, list: Array.from({ length: TYPES[k].pool }, () => ({ type: k, T: TYPES[k], tint: new THREE.Color(), s: 1, state: 'gone', scrap: true })) };
+for (const k of ['plank', 'sheet', 'slab', 'chunk', 'shark']) pools[k] = { n: 0, list: Array.from({ length: TYPES[k].pool }, () => ({ type: k, T: TYPES[k], tint: new THREE.Color(), s: 1, state: 'gone', scrap: true })) };
 function scrap(kind, n, x, y, z, spread, tint) {
   const p = pools[kind];
   for (let i = 0; i < n; i++) {
@@ -682,11 +694,11 @@ const SEG = 60, boltPos = new Float32Array(SEG * 18), boltGeo = new THREE.Buffer
 const bolt = new THREE.Mesh(boltGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 10, 13), side: THREE.DoubleSide, transparent: true }));
 bolt.frustumCulled = false; bolt.visible = false; bolt.renderOrder = 210; scene.add(bolt);
 let boltLife = 0;
-function strike(x, z) {
+function strike(x, z, soft) {
   boltPos.fill(0); let n = 0;
   const run = (x0, y0, x1, y1, steps, w) => { let px = x0, py = y0; for (let i = 1; i <= steps && n < SEG; i++) { const k = i / steps, nx = x0 + (x1 - x0) * k + (i < steps ? range(-9, 9) : 0), ny = y0 + (y1 - y0) * k; boltPos.set([px - w, py, z, px + w, py, z, nx - w, ny, z, px + w, py, z, nx + w, ny, z, nx - w, ny, z], n++ * 18); if (w > .5 && rnd() < .3) { const d = range(-70, 70); run(nx, ny, nx + d, ny - range(20, 70), 5, .22); } px = nx; py = ny; } };
   run(x + range(-60, 60), CLOUD, x, 0, 24, .8); boltGeo.attributes.position.needsUpdate = true;
-  bolt.visible = true; bolt.material.opacity = 1; boltLife = .4; U.flash.value = calm ? .25 : 1; dust(x, 1, z, 8, 9, 22, 14); thunder(Math.hypot(x - storm.x, z - storm.z));
+  bolt.visible = true; bolt.material.opacity = 1; boltLife = .4; U.flash.value = calm ? .15 : soft ? .3 : 1; dust(x, 1, z, 8, 9, 22, 14); thunder(Math.hypot(x - storm.x, z - storm.z));
 }
 
 /* ================= post: volumetric storm, haze, tone mapping, antialiasing ================= */
@@ -805,7 +817,7 @@ function lift(it) {
 let chain = 0, chainLeft = 0, bank = 0, bankWait = 0;
 const multi = () => Math.min(8, 1 + Math.floor(chain / 12));
 function take(it) {
-  const X = it.T; chain++; chainLeft = 2.2; const times = multi(), pts = X.pts * (level() + 1) * times; hit(it);
+  const X = it.T; chain++; if (surgeLeft <= 0) surge = Math.min(1, surge + (X.pts >= 200 ? .025 : .012)); chainLeft = 2.2; const times = multi(), pts = X.pts * (level() + 1) * times; hit(it);
   score += pts; power = Math.min(MAX, power + GROW * Math.sqrt(Math.min(X.pts, 500)) / power);
   if (X.label) tally[X.label] = (tally[X.label] || 0) + 1;
   if (X.pts >= 400) pop('+' + pts.toLocaleString(), it.x, Math.min(X.tall || 9, 40), it.z, '#ffd23c', X.pts >= 700 ? 46 : 34); else bank += pts;
@@ -858,6 +870,7 @@ function drawMap() {
   const X = v => (mp(v) - cx) * k + W / 2, Y = v => (mp(v) - cy) * k + W / 2, dot = (x, y, q, fillS, line) => { map.beginPath(); map.arc(x, y, q, 0, 7); map.fillStyle = fillS; map.fill(); if (line) { map.strokeStyle = line; map.lineWidth = W / 90; map.stroke(); } };
   map.drawImage(mapBase, cx - span / 2, cy - span / 2, span, span, 0, 0, W, W);
   if (mapBig) { map.font = `800 ${W / 26}px Overpass, Arial, sans-serif`; map.textAlign = 'center'; map.lineWidth = W / 130; map.strokeStyle = '#000b'; map.fillStyle = '#fff'; for (const [n, x, z] of [['Downtown', 0, -215], ['Suburbs', 0, -420], ['Farmland', 0, -960], ['Farmland', 0, 1010]]) { map.strokeText(n, X(x), Y(z)); map.fillText(n, X(x), Y(z)); } }
+  for (const o of orbs) if (o.on) dot(clamp(X(o.x), W * .05, W * .95), clamp(Y(o.z), W * .05, W * .95), W / 26, POWERS[o.kind].color, '#fff');
   if (zone) dot(X(zone.x), Y(zone.z), Math.max(zone.r / 2 * k, W / 40), '#ff3a2299', '#ff3a22');
   if (goal) { const e = W * .05, x = clamp(X(goal.it.x0), e, W - e), y = clamp(Y(goal.it.z0), e, W - e), q = W / 24 * (1 + .15 * Math.sin(U.t.value * 6)); map.save(); map.translate(x, y); map.rotate(Math.PI / 4); map.fillStyle = '#ffd23c'; map.strokeStyle = '#17211f'; map.lineWidth = W / 90; map.fillRect(-q * .8, -q * .8, q * 1.6, q * 1.6); map.strokeRect(-q * .8, -q * .8, q * 1.6, q * 1.6); map.restore(); }
   const x = X(storm.x), y = Y(storm.z), q = Math.max(W / 34, 10.5 * U.s.value / 2 * k), v = Math.hypot(storm.vx, storm.vz);
@@ -880,7 +893,7 @@ function showGoal() {
   const el = $('goal'); if (!goal || mode !== 'play') { el.classList.add('hidden'); return; }
   el.classList.remove('hidden'); const it = goal.it; vA.set(it.x0, (it.T.tall || 7) + 7, it.z0).project(camera);
   const back = vA.z > 1; let x = vA.x, y = vA.y; if (back) { x = -x; y = -Math.abs(y) - 1; }
-  const mx = 1 - 170 / innerWidth, up = 1 - 270 / innerHeight, dn = 1 - 110 / innerHeight, off = back || Math.abs(x) > mx || y > up || y < -dn; let px = clamp(x, -mx, mx), py = clamp(y, -dn, up);
+  const mx = 1 - 170 / innerWidth, up = 1 - 270 / innerHeight, dn = 1 - 300 / innerHeight, off = back || Math.abs(x) > mx || y > up || y < -dn; let px = clamp(x, -mx, mx), py = clamp(y, -dn, up);
   if (px > .35 && py < -.35 && off) px = .35;
   el.style.transform = `translate(${(px + 1) / 2 * innerWidth}px, ${(1 - py) / 2 * innerHeight}px) translate(-50%, -100%)`;
   $('goalText').textContent = `${goal.name}, ${Math.round(Math.hypot(it.x0 - storm.x, it.z0 - storm.z) / 10) * 10} m`;
@@ -929,17 +942,96 @@ function reset() {
   wipe = true; stamps.length = 0; scarX = 1e9; paintMap();
 }
 function start() {
-  audio(); reset(); chain = chainLeft = bank = 0; goal = null; goalWait = 6; Object.assign(storm, { x: 40, z: 800, vx: 0, vz: 0 });
+  audio(); reset(); chain = chainLeft = bank = 0; active = null; activeLeft = surgeLeft = 0; surge = .5; orbWait = 5; for (const o of orbs) o.on = o.g.visible = false; goal = null; goalWait = 6; Object.assign(storm, { x: 40, z: 800, vx: 0, vz: 0 });
   power = 1; score = 0; clock = ROUND; tally = {}; zone = null; U.zone.value.z = 0; zoneWait = 9; shownEF = 0; shake = 0; pointer.on = false; U.s.value = 1; mode = 'play'; camReady = false;
-  $('startScreen').classList.add('hidden'); $('gameOverScreen').classList.add('hidden'); $('hud').classList.remove('hidden'); for (const n of ['mapBtn', 'mute']) $(n).classList.remove('hidden');
+  $('startScreen').classList.add('hidden'); $('gameOverScreen').classList.add('hidden'); $('hud').classList.remove('hidden'); for (const n of ['mapBtn', 'mute', 'surge']) $(n).classList.remove('hidden');
 }
 function finish() {
   mode = 'over'; zone = null; U.zone.value.z = 0; $('final').textContent = Math.round(score).toLocaleString(); const best = +saved.get('tornado-best') || 0, won = score > best; if (won) saved.set('tornado-best', String(Math.round(score)));
   $('verdict').textContent = 'The storm passed as an EF' + level() + '. ' + (won ? (best ? 'New best score!' : 'First score on the board.') : 'Your best is ' + best.toLocaleString() + '.');
-  const list = [['tree', 'trees'], ['cow', 'cows'], ['vehicle', 'vehicles'], ['house', 'houses'], ['barn', 'barns'], ['building', 'buildings'], ['tower', 'towers'], ['bonus', 'bonus targets']].filter(([k]) => tally[k]).map(([k, n]) => tally[k].toLocaleString() + ' ' + (tally[k] === 1 ? k : n));
+  const RANKS = [[0, 'Light breeze'], [50000, 'Dust devil'], [250000, 'Barn buster'], [1000000, 'Town wrecker'], [3000000, 'City eater'], [7000000, 'Storm of the century'], [15000000, 'Legend of the plains']], at = RANKS.filter(q => score >= q[0]).length - 1, next = RANKS[at + 1];
+  $('rank').textContent = RANKS[at][1]; $('next').textContent = next ? `Next rank: ${next[1]} at ${next[0].toLocaleString()}` : 'Top rank reached.';
+  const list = [['tree', 'trees'], ['cow', 'cows'], ['vehicle', 'vehicles'], ['house', 'houses'], ['barn', 'barns'], ['building', 'buildings'], ['tower', 'towers'], ['bonus', 'bonus targets'], ['bite', 'shark bites']].filter(([k]) => tally[k]).map(([k, n]) => tally[k].toLocaleString() + ' ' + (tally[k] === 1 ? { bonus: 'bonus target', bite: 'shark bite' }[k] || k : n));
   $('report').textContent = list.length ? 'Taken: ' + list.join(', ') + '.' : 'Nothing much is missing.';
-  $('hud').classList.add('hidden'); $('mapBtn').classList.add('hidden'); $('goal').classList.add('hidden'); $('gameOverScreen').classList.remove('hidden');
+  $('hud').classList.add('hidden'); for (const n of ['mapBtn', 'surge', 'power', 'mute']) $(n).classList.add('hidden'); for (const o of orbs) o.on = o.g.visible = false; active = null; surgeLeft = 0; $('goal').classList.add('hidden'); $('gameOverScreen').classList.remove('hidden');
 }
+
+function topple(it) { take(it); it.state = 'fall'; it.rx = range(-.12, .12); it.rz = range(-.12, .12); it.tx = it.rx; it.tz = it.rz; moving.add(it); shake = 1.3; scrap('chunk', 22, it.x, it.T.tall * .5, it.z, it.T.size, tintC.set('#bdb6aa')); scrap('sheet', 14, it.x, it.T.tall * .6, it.z, it.T.size, tintC.set('#9fb0b5')); }
+const smash = it => { if (it.state !== 'idle') return; if (it.T.hp) topple(it); else take(it); };
+function around(x, z, q, need) {
+  const out = [];
+  for (let i = Math.floor((x - q) / CELL); i <= Math.floor((x + q) / CELL); i++) for (let j = Math.floor((z - q) / CELL); j <= Math.floor((z + q) / CELL); j++) if (Math.abs(i + .5) < 12 && Math.abs(j + .5) < 12) for (const it of cells[(j + 12) * CELLS + i + 12].items) if (it.state === 'idle' && it.T.need <= need && Math.hypot(it.x - x, it.z - z) < q) out.push(it);
+  return out;
+}
+
+/* ================= power-ups and surge ================= */
+const POWERS = {
+  shark: { name: 'Shark storm', color: '#35d0ff', secs: 11 },
+  bolt: { name: 'Thunderstrike', color: '#c79bff', secs: 10 },
+  mega: { name: 'Mega tornado', color: '#ff7a3c', secs: 9 }
+};
+let active = null, activeLeft = 0, tick = 0, surge = 0, surgeLeft = 0, orbWait = 8;
+const might = () => active === 'mega' ? 5 : Math.min(5, level() + (surgeLeft > 0 ? 1 : 0));
+const beamGeo = new THREE.CylinderGeometry(3, 5, 150, 20, 1, true).translate(0, 75, 0);
+const orbs = Object.keys(POWERS).map(kind => {
+  const color = new THREE.Color(POWERS[kind].color), g = new THREE.Group();
+  const beam = new THREE.Mesh(beamGeo, new THREE.ShaderMaterial({ uniforms: { ...U, tint: { value: color } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying float h; varying float f; void main(){ h = position.y/150.; vec4 v = modelViewMatrix*vec4(position, 1.); f = abs(dot(normalize(normalMatrix*normal), normalize(-v.xyz))); gl_Position = projectionMatrix*v; }',
+    fragmentShader: 'uniform vec3 tint; uniform float t; varying float h; varying float f; void main(){ gl_FragColor = vec4(tint*1.5*f*(1. - h)*(1. - h)*(.8 + .2*sin(h*50. - t*9.)), 1.); }' }));
+  beam.renderOrder = 205;
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(5.5, 0), new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(2.2) })); core.position.y = 13;
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(9, .7, 8, 36), new THREE.MeshBasicMaterial({ color: color.clone().multiplyScalar(1.6) })); halo.position.y = 13;
+  g.add(beam, core, halo); g.visible = false; scene.add(g); return { kind, g, core, halo, on: false, x: 0, z: 0 };
+});
+function dropOrb() {
+  const free = orbs.filter(o => !o.on && o.kind !== active); if (!free.length) return; const o = pick(free);
+  for (let i = 0; i < 20; i++) { const a = rnd() * 6.283, d = range(170, 380); o.x = storm.x + Math.cos(a) * d; o.z = storm.z + Math.sin(a) * d; if (Math.abs(o.x) < 1120 && Math.abs(o.z) < 1120) { o.on = o.g.visible = true; o.g.position.set(o.x, 0, o.z); return; } }
+}
+function grab(o) {
+  o.on = o.g.visible = false; active = o.kind; const P = POWERS[active]; activeLeft = P.secs; tick = 0;
+  pop(P.name + '!', storm.x, 40, storm.z, P.color, 54); shake = Math.max(shake, .9); burst2();
+  if (active === 'shark') for (let i = 0; i < 14; i++) {
+    const p = pools.shark, it = p.list[p.n = (p.n + 1) % p.list.length], a = i / 14 * 6.283, y = range(12, 60), q = radiusAt(y) * 1.5 + 12;
+    Object.assign(it, { x: axisX(y) + Math.cos(a) * q, y, z: axisZ(y) + Math.sin(a) * q, rx: 0, ry: -a, rz: 0, s: range(3, 4.6), live: true }); it.tint.set('#ffffff'); lift(it);
+    Object.assign(it, { out: range(1.5, 1.9), climb: range(5, 12), top: range(70, 150), tx: range(-.5, .5), tz: range(-.6, .6) });
+  }
+}
+const burst2 = () => { if (!snd) return; burst(snd.noise, 'bandpass', 300, 3800, .7, .6); burst(snd.brown, 'lowpass', 200, 900, .6, 1.4); };
+const rareTarget = q => { const list = around(storm.x, storm.z, q, might() + 1).filter(it => it.T.pts >= 50); return list.length ? pick(list) : null; };
+function launchShark() {
+  const p = pools.shark, it = p.list[p.n = (p.n + 1) % p.list.length], aim2 = rareTarget(230), a = rnd() * 6.283, h = 55 + rnd() * 45, tt = 1.7;
+  const tx = aim2 ? aim2.x : storm.x + Math.cos(a) * 130, tz = aim2 ? aim2.z : storm.z + Math.sin(a) * 130;
+  Object.assign(it, { x: axisX(h), y: h, z: axisZ(h), s: range(3, 4.4), state: 'thrown', live: true, climb: 20, tx: range(-2, 2), tz: range(-1, 1), rx: 0, ry: Math.atan2(tx - storm.x, tz - storm.z), rz: 0 });
+  it.vx = (tx - it.x) / tt; it.vz = (tz - it.z) / tt; it.vy = (-h + 7.84 * tt * tt) / tt; it.tint.set('#ffffff'); moving.add(it);
+}
+function bite(it) {
+  if (mode !== 'play') return; dust(it.x, 1, it.z, 3, 6, 18, 9); if (snd) burst(snd.brown, 'lowpass', 600, 70, .4, 1);
+  for (const v of around(it.x, it.z, 17, might() + 1).slice(0, 4)) { smash(v); tally.bite = (tally.bite || 0) + 1; }
+}
+function useSurge() {
+  if (mode !== 'play' || surge < 1 || surgeLeft > 0) return; surge = 0; surgeLeft = 5; shake = 1; pop('Surge!', storm.x, 32, storm.z, '#ffffff', 54); burst2();
+}
+function powers(dt) {
+  if (surgeLeft > 0) surgeLeft -= dt;
+  if (active) {
+    activeLeft -= dt; tick -= dt;
+    if (tick <= 0) {
+      if (active === 'shark') { tick = .2; launchShark(); }
+      if (active === 'bolt') { tick = .62; const v = rareTarget(250); if (v) { strike(v.x, v.z, true); smash(v); for (const w of around(v.x, v.z, 14, might() + 1).slice(0, 3)) smash(w); } }
+    }
+    if (activeLeft <= 0) { active = null; orbWait = Math.min(orbWait, 5); }
+  }
+  orbWait -= dt; if (orbWait <= 0) { orbWait = 9; if (orbs.filter(o => o.on).length < 2) dropOrb(); }
+  for (const o of orbs) if (o.on) {
+    o.core.rotation.y += dt * 2; o.halo.rotation.set(U.t.value * 1.4, U.t.value * 2, 0); o.core.position.y = o.halo.position.y = 13 + Math.sin(U.t.value * 3) * 2;
+    const d = Math.hypot(o.x - storm.x, o.z - storm.z); if (d < 10.5 * U.s.value + 12) grab(o); else if (d > 750) o.on = o.g.visible = false;
+  }
+  const el = $('power'); el.classList.toggle('hidden', !active);
+  if (active) { const P = POWERS[active]; $('powerName').textContent = P.name; $('powerFill').style.background = P.color; $('powerFill').style.transform = `scaleX(${clamp(activeLeft / P.secs, 0, 1)})`; }
+  const b = $('surge'), ready = surge >= 1 || surgeLeft > 0; b.classList.toggle('ready', ready); b.style.setProperty('--k', (surgeLeft > 0 ? surgeLeft / 5 : surge) * 100 + '%'); b.setAttribute('aria-disabled', String(!ready));
+}
+$('surge').addEventListener('pointerdown', e => { e.preventDefault(); useSurge(); });
+addEventListener('keydown', e => { if (e.key === ' ' && mode === 'play') { e.preventDefault(); if (!e.repeat) useSurge(); } });
 
 function fly(it, dt) {
   if (it.state === 'fly') {
@@ -951,8 +1043,9 @@ function fly(it, dt) {
   } else {
     it.vy -= 9.8 * 1.6 * dt; it.x += it.vx * dt; it.y += it.vy * dt; it.z += it.vz * dt;
     if (it.y < .25 && it.vy < 0) {
+      if (it.live) { it.live = false; bite(it); }
       if (!it.scrap) dust(it.x, .5, it.z, 2, 3, 9, 4);
-      it.state = 'rest'; it.y = it.scrap ? .2 : it.T.label === 'vehicle' ? 1.2 : .7; it.rx = it.scrap ? range(-.15, .15) : it.T.leafy ? Math.PI / 2 : pick([Math.PI, Math.PI, 1.5]); it.rz = range(-.2, .2);
+      it.state = 'rest'; it.y = it.type === 'shark' ? 1.5 : it.scrap ? .2 : it.T.label === 'vehicle' ? 1.2 : .7; it.rx = it.scrap ? range(-.15, .15) : it.T.leafy ? Math.PI / 2 : pick([Math.PI, Math.PI, 1.5]); it.rz = range(-.2, .2);
       if (Math.abs(it.x) > 1190 || Math.abs(it.z) > 1190) { it.state = 'gone'; moving.delete(it); }
       return;
     }
@@ -963,24 +1056,24 @@ function fly(it, dt) {
 function step(dt) {
   U.t.value += dt; const time = U.t.value, ef = level(); let ix = 0, iz = 0;
   if (mode === 'play') [ix, iz] = steer(); else { const a = time * .05; ix = clamp((Math.sin(a) * 260 - storm.x) / 90, -.25, .25); iz = clamp((640 + Math.cos(a) * 70 - storm.z) / 90, -.25, .25); }
-  const top = 46 + ef * 6, ease = 1 - Math.exp(-dt * 3);
+  const top = (46 + ef * 6) * (surgeLeft > 0 ? 1.75 : active === 'mega' ? 1.2 : 1), ease = 1 - Math.exp(-dt * 3);
   storm.vx += (ix * top - storm.vx) * ease; storm.vz += (iz * top - storm.vz) * ease;
   storm.x = clamp(storm.x + storm.vx * dt, -HALF, HALF); storm.z = clamp(storm.z + storm.vz * dt, -HALF, HALF);
-  U.s.value += ((mode === 'title' ? 2.2 : 1 + .85 * (power - 1)) - U.s.value) * (1 - Math.exp(-dt * 1.6)); const S = U.s.value;
+  U.s.value += ((mode === 'title' ? 2.2 : (1 + .85 * (power - 1)) * (surgeLeft > 0 ? 1.15 : 1) * (active === 'mega' ? 1.35 : 1) + (active === 'mega' ? 1.1 : 0)) - U.s.value) * (1 - Math.exp(-dt * 2.2)); const S = U.s.value;
   U.c.value.set(storm.x, storm.z); const le = 1 - Math.exp(-dt * 1.2);
   U.lean.value.x += (-storm.vx * 1.1 - U.lean.value.x) * le; U.lean.value.y += (-storm.vz * 1.1 - U.lean.value.y) * le;
   if (Math.hypot(storm.x - scarX, storm.z - scarZ) > 5) { scarX = storm.x; scarZ = storm.z; stamps.push([scarX, scarZ, 17 * S]); const g = mapBase.getContext('2d'); g.fillStyle = '#3d2c1ee0'; g.beginPath(); g.arc(mp(scarX), mp(scarZ), 5 * S, 0, 7); g.fill(); }
 
   for (const it of drivers) if (it.state === 'idle') { it[it.along] += it.drive * dt; if (Math.abs(it[it.along]) > it.span) it[it.along] = -Math.sign(it.drive) * it.span; }
-  const reach = 10.5 * S; tooBigWait -= dt;
+  const reach = 10.5 * S, can = might(); tooBigWait -= dt;
   const touch = it => {
     if (it.state !== 'idle') return; const d = Math.hypot(it.x - storm.x, it.z - storm.z); if (d > reach + it.T.size * .7) return;
-    if (it.T.need > ef) { if (tooBigWait <= 0 && d < reach) { tooBigWait = 1.8; pop('Needs EF' + it.T.need, it.x, 14, it.z, '#ffd23c', 26); } if (rnd() < dt * 5) { scrap(it.T.tall ? 'sheet' : 'plank', 1, it.x, 7, it.z, it.T.size * .7, it.tint); } }
+    if (it.T.need > can) { if (tooBigWait <= 0 && d < reach) { tooBigWait = 1.8; pop('Needs EF' + it.T.need, it.x, 14, it.z, '#ffd23c', 26); } if (rnd() < dt * 5) { scrap(it.T.tall ? 'sheet' : 'plank', 1, it.x, 7, it.z, it.T.size * .7, it.tint); } }
     else if (it.T.hp) {
-      it.hp -= dt * (1 + (power - LEVELS[it.T.need]) * .7); shake = Math.max(shake, .35);
+      it.hp -= dt * (active === 'mega' ? 4 : 1 + Math.max(0, power - LEVELS[it.T.need]) * .7); shake = Math.max(shake, .35);
       if (rnd() < dt * 34) scrap(pick(['sheet', 'chunk', 'chunk']), 1, it.x, range(5, it.T.tall), it.z, it.T.size * .8, tintC.set('#cfc8bb'));
       if (rnd() < dt * 7) dust(it.x, range(4, it.T.tall * .8), it.z, 1, it.T.size, 26, 3);
-      if (it.hp <= 0) { take(it); it.state = 'fall'; it.rx = range(-.12, .12); it.rz = range(-.12, .12); it.tx = it.rx; it.tz = it.rz; moving.add(it); shake = 1.3; scrap('chunk', 22, it.x, it.T.tall * .5, it.z, it.T.size, tintC.set('#bdb6aa')); scrap('sheet', 14, it.x, it.T.tall * .6, it.z, it.T.size, tintC.set('#9fb0b5')); }
+      if (it.hp <= 0) topple(it);
     } else { take(it); shake = Math.max(shake, Math.min(it.T.pts / 700, .5)); }
   };
   if (mode === 'play') {
@@ -990,7 +1083,7 @@ function step(dt) {
   }
   for (const it of moving) {
     if (it.state === 'fly' || it.state === 'thrown') fly(it, dt);
-    else if (it.state === 'rest') { if (Math.hypot(it.x - storm.x, it.z - storm.z) < reach * .9 && (it.scrap || it.T.need <= ef)) lift(it); }
+    else if (it.state === 'rest') { if (Math.hypot(it.x - storm.x, it.z - storm.z) < reach * .9 && (it.scrap || it.T.need <= can)) lift(it); }
     else if (it.state === 'fall') {
       it.fall += dt; const k = it.fall / 1.9; it.y = -k * k * it.T.tall - .06; it.rx = it.tx * k; it.rz = it.tz * k; it.x = it.x0 + range(-.4, .4);
       if (rnd() < dt * 26) dust(it.x0, 3, it.z0, 2, it.T.size * 1.2, 40, 12);
@@ -1005,6 +1098,7 @@ function step(dt) {
   shake *= Math.exp(-dt * 4);
 
   if (mode === 'play') {
+    powers(dt);
     if (chainLeft > 0 && (chainLeft -= dt) <= 0) chain = 0;
     bankWait -= dt; if (bank && bankWait <= 0) { pop('+' + Math.round(bank).toLocaleString(), storm.x + range(-16, 16), 10, storm.z + 12, '#fff', bank > 2500 ? 32 : 24); bank = 0; bankWait = .55; }
     if (goal && goal.it.state !== 'idle') goal = null;
@@ -1014,7 +1108,7 @@ function step(dt) {
     if (!zone && zoneWait <= 0) { zone = { x: clamp(storm.x + storm.vx * 1.4 + range(-15, 15), -HALF, HALF), z: clamp(storm.z + storm.vz * 1.4 + range(-15, 15), -HALF, HALF), r: 34 + S * 7, left: 2.5 }; }
     if (zone) {
       zone.left -= dt; U.zone.value.set(zone.x, zone.z, zone.r, clamp(1 - zone.left / 2.5, 0, 1));
-      if (zone.left <= 0) { strike(zone.x, zone.z); if (Math.hypot(zone.x - storm.x, zone.z - storm.z) < zone.r) { power = Math.max(1, power * .9); shake = 1.6; PU.hurt.value = 1; pop('Struck! Power lost', storm.x, 24, storm.z, '#ff6a52', 34); } zone = null; U.zone.value.z = 0; zoneWait = range(5, 9); }
+      if (zone.left <= 0) { strike(zone.x, zone.z); if (active === 'mega' || surgeLeft > 0) { /* charged storms shrug lightning off */ } else if (Math.hypot(zone.x - storm.x, zone.z - storm.z) < zone.r) { power = Math.max(1, power * .9); shake = 1.6; PU.hurt.value = 1; pop('Struck! Power lost', storm.x, 24, storm.z, '#ff6a52', 34); } zone = null; U.zone.value.z = 0; zoneWait = range(5, 9); }
     }
     const now = level(); if (now > shownEF) { pop('EF' + now + '!', storm.x, 34, storm.z, '#ffd23c', 60); shake = Math.max(shake, .8); } shownEF = now;
     clock -= dt; const left = Math.max(0, Math.ceil(clock)), k = now === 5 ? 1 : (power - LEVELS[now]) / (LEVELS[now + 1] - LEVELS[now]);
