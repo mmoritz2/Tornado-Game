@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tornado Game</title>
-<meta name="claude:search" content="A realistic 3D tornado game. The player steers a volumetric funnel for two minutes across a county of farms, suburbs and a downtown, dragging a finger or using the mouse or arrow keys. Tear up trees, cars, houses and towers, grow from EF0 to EF5 and dodge lightning under a dark rotating storm. Similar to hole or katamari style growing games.">
+<meta name="claude:search" content="A realistic 3D tornado game. The player steers a volumetric funnel for two minutes across a county of farms, suburbs and a downtown, dragging a finger or using the mouse or arrow keys. Tear up trees, cars, houses and towers, grow from EF0 to EF5 and dodge lightning under a dark rotating storm, with bonus targets, combos, a county map and storm sound. Similar to hole or katamari style growing games.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap">
 <style>
 :root { color-scheme: dark; --sign: #ffd23c; --ink: #17211f; --red: #ff4b33; }
@@ -21,7 +21,14 @@ html, body { height: 100%; overflow: hidden; background: #43544f; color: #fff; f
 #bar { height: 7px; margin: 0 4px; border-radius: 4px; background: #17211f38; overflow: hidden; }
 #fill { height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--ink); }
 #mph { font-size: 14px; font-weight: 800; margin-top: 5px; line-height: 1; }
-#map { position: fixed; right: 18px; bottom: max(18px, env(safe-area-inset-bottom)); width: 132px; height: 132px; border-radius: 10px; border: 2px solid #ffffffb0; opacity: .88; pointer-events: none; }
+button { -webkit-tap-highlight-color: transparent; }
+button#mapBtn { z-index: 2; position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 176px; height: 176px; min-height: 0; margin: 0; padding: 0; border-radius: 14px; overflow: hidden; background: #26302e; box-shadow: 0 0 0 3px #fffc, 0 6px 22px #0009; }
+button#mapBtn.big { width: min(84vw, 70vh); height: min(84vw, 70vh); opacity: .94; }
+#map { width: 100%; height: 100%; display: block; }
+button#mute { position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); min-height: 44px; margin: 0; padding: 11px 16px 9px; border-radius: 10px; font-size: 15px; font-weight: 800; background: #17211fb8; color: #fff; box-shadow: none; }
+#combo { font-size: 22px; color: var(--sign); min-height: 28px; margin-top: 6px; }
+#goal { position: fixed; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+#goalText { background: var(--sign); color: var(--ink); font-weight: 900; font-size: 16px; line-height: 1; padding: 8px 11px 6px; border-radius: 8px; white-space: nowrap; box-shadow: 0 3px 12px #0008; }
 .pop { position: fixed; left: 0; top: 0; font-weight: 900; font-size: 24px; pointer-events: none; opacity: 0; white-space: nowrap; text-shadow: 0 2px 6px #000b; }
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(24px, 6vw, 64px); pointer-events: none; background: linear-gradient(#16211f99, #16211f00 45%, #16211fb0); }
 h1 { font-size: clamp(56px, 14vw, 132px); font-weight: 900; line-height: .9; letter-spacing: -.03em; text-shadow: 0 6px 30px #0007; }
@@ -31,21 +38,23 @@ button:active { transform: translateY(2px); }
 button:disabled { opacity: .7; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 #final { font-size: clamp(56px, 13vw, 116px); font-weight: 900; line-height: 1; }
-@media (max-width: 480px) { #map { width: 96px; height: 96px; } #score { font-size: 28px; } #time { font-size: 42px; } }
+@media (max-width: 480px) { button#mapBtn { width: 128px; height: 128px; } #score { font-size: 28px; } #time { font-size: 42px; } }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="hud" class="hidden">
-  <div id="score">0</div>
+  <div><div id="score">0</div><div id="combo"></div></div>
   <div id="time">2:00</div>
   <div id="rating"><div id="ef">EF0</div><div id="bar"><div id="fill"></div></div><div id="mph">70 mph</div></div>
 </div>
-<canvas id="map" class="hidden" width="264" height="264"></canvas>
+<button id="mute" class="hidden">Sound on</button>
+<button id="mapBtn" class="hidden" aria-label="Enlarge map"><canvas id="map" width="340" height="340"></canvas></button>
+<div id="goal" class="hidden"><span id="goalText"></span><svg id="goalArrow" width="26" height="20" viewBox="0 0 26 20" aria-hidden="true"><path d="M2 2h22L13 18z" fill="#ffd23c" stroke="#17211f" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
 <div id="startScreen" class="screen">
   <div><h1>Tornado</h1><p id="intro">You have two minutes and a whole county in your path.</p></div>
   <div>
-    <p>Drag your finger to steer, or use the mouse or arrow keys. Start in the fields with trees and hay, then grow until you can take houses and towers. Get out of the red circles before lightning hits.</p>
+    <p>Drag your finger to steer, or use the mouse or arrow keys. Start in the fields with trees and hay, then grow until you can take houses and towers. Hit the yellow targets for extra time, and get out of the red circles before lightning strikes.</p>
     <button id="start" disabled>Loading</button>
   </div>
 </div>
@@ -677,7 +686,7 @@ function strike(x, z) {
   boltPos.fill(0); let n = 0;
   const run = (x0, y0, x1, y1, steps, w) => { let px = x0, py = y0; for (let i = 1; i <= steps && n < SEG; i++) { const k = i / steps, nx = x0 + (x1 - x0) * k + (i < steps ? range(-9, 9) : 0), ny = y0 + (y1 - y0) * k; boltPos.set([px - w, py, z, px + w, py, z, nx - w, ny, z, px + w, py, z, nx + w, ny, z, nx - w, ny, z], n++ * 18); if (w > .5 && rnd() < .3) { const d = range(-70, 70); run(nx, ny, nx + d, ny - range(20, 70), 5, .22); } px = nx; py = ny; } };
   run(x + range(-60, 60), CLOUD, x, 0, 24, .8); boltGeo.attributes.position.needsUpdate = true;
-  bolt.visible = true; bolt.material.opacity = 1; boltLife = .4; U.flash.value = calm ? .25 : 1; dust(x, 1, z, 8, 9, 22, 14);
+  bolt.visible = true; bolt.material.opacity = 1; boltLife = .4; U.flash.value = calm ? .25 : 1; dust(x, 1, z, 8, 9, 22, 14); thunder(Math.hypot(x - storm.x, z - storm.z));
 }
 
 /* ================= post: volumetric storm, haze, tone mapping, antialiasing ================= */
@@ -793,11 +802,14 @@ function lift(it) {
   Object.assign(it, { state: 'fly', ang: Math.atan2(dz, dx), r: Math.hypot(dx, dz), climb: range(14, 30) * (light ? 1.3 : 1), out: range(.92, 1.35), tx: range(-3.4, 3.4), tz: range(-3.4, 3.4), top: range(30, light ? 330 : 240) });
   moving.add(it);
 }
+let chain = 0, chainLeft = 0, bank = 0, bankWait = 0;
+const multi = () => Math.min(8, 1 + Math.floor(chain / 12));
 function take(it) {
-  const X = it.T, pts = X.pts * (level() + 1);
+  const X = it.T; chain++; chainLeft = 2.2; const times = multi(), pts = X.pts * (level() + 1) * times; hit(it);
   score += pts; power = Math.min(MAX, power + GROW * Math.sqrt(Math.min(X.pts, 500)) / power);
   if (X.label) tally[X.label] = (tally[X.label] || 0) + 1;
-  if (X.pts >= 28) pop('+' + pts.toLocaleString(), it.x, X.tall ? Math.min(X.tall, 40) : 9, it.z, X.pts >= 200 ? '#ffd23c' : '#fff', X.pts >= 700 ? 44 : X.pts >= 200 ? 30 : 20);
+  if (X.pts >= 400) pop('+' + pts.toLocaleString(), it.x, Math.min(X.tall || 9, 40), it.z, '#ffd23c', X.pts >= 700 ? 46 : 34); else bank += pts;
+  if (goal && goal.it === it) { const more = Math.max(2, 8 - (tally.bonus || 0)); score += 1500 * (level() + 1); clock += more; goal = null; goalWait = 3; tally.bonus = (tally.bonus || 0) + 1; pop(`Target hit! +${more} seconds`, it.x, 26, it.z, '#ffd23c', 40); if (snd) { burst(snd.noise, 'bandpass', 900, 3600, .5, .5); } }
   if (X.ruin) it.ruined = true;
   if (X.shred) {
     it.state = 'gone'; const q = X.shred, m = X.metal, W = X.size;
@@ -828,20 +840,87 @@ function steer() {
   return l ? [x / l * f, z / l * f] : [0, 0];
 }
 
-/* map */
-const map = $('map').getContext('2d'), mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = 264;
-const mp = v => (v + 1200) * .11;
+/* map: the base picture holds the whole county at half a pixel per metre */
+const mapEl = $('map'), map = mapEl.getContext('2d'), mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = 1200;
+const mp = v => (v + 1200) / 2;
+let mapBig = false;
+const MARK = { house0: ['#e9e2d2', 7, 5], house1: ['#e9e2d2', 6, 5], house2: ['#e9e2d2', 7, 5], barn: ['#b5402f', 8, 12], silo: ['#dfe6e6', 5, 5], store: ['#cdb9a4', 17, 10], midrise: ['#b08570', 16, 13], water: ['#8fd0e8', 9, 9], tower0: ['#8fa0a8', 16, 16], tower1: ['#8fa0a8', 15, 15], tower2: ['#75929f', 16, 15], tower3: ['#5f8494', 15, 15] };
 function paintMap() {
-  const g = mapBase.getContext('2d'), col = ['#59643a', '#8b7f47', '#66753d', '#6b5844'];
-  for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { g.fillStyle = col[Math.round(fieldKind[(j * FN + i) * 4] / 60)]; g.fillRect(i * 22, j * 22, 22, 22); }
-  g.fillStyle = '#7f8a78'; g.fillRect(mp(-400), mp(-400), 88, 88); g.fillStyle = '#b9bdb9'; g.fillRect(mp(-200), mp(-200), 44, 44);
-  g.fillStyle = '#2e3332'; for (let r = -800; r <= 800; r += 400) { g.fillRect(mp(r) - 1, 0, 2, 264); g.fillRect(0, mp(r) - 1, 264, 2); } for (let r = -300; r < 400; r += 100) { g.fillRect(mp(r) - .5, mp(-400), 1, 88); g.fillRect(mp(-400), mp(r) - .5, 88, 1); }
+  const g = mapBase.getContext('2d'), col = ['#5b6b3a', '#a08f4a', '#6d8040', '#75604a'];
+  for (let j = 0; j < FN; j++) for (let i = 0; i < FN; i++) { g.fillStyle = col[Math.round(fieldKind[(j * FN + i) * 4] / 60)]; g.fillRect(i * 100, j * 100, 100, 100); }
+  g.fillStyle = '#6f8550'; g.fillRect(mp(-404), mp(-404), 404, 404); g.fillStyle = '#8d9089'; g.fillRect(mp(-200), mp(-200), 200, 200);
+  for (const it of items) if (it.T.leafy) { g.fillStyle = '#3c5228'; g.fillRect(mp(it.x0) - 1.5, mp(it.z0) - 1.5, 3, 3); }
+  g.fillStyle = '#2b302f'; for (let q = -800; q <= 800; q += 400) { g.fillRect(mp(q) - 4, 0, 8, 1200); g.fillRect(0, mp(q) - 4, 1200, 8); } for (let q = -300; q < 400; q += 100) { g.fillRect(mp(q) - 2.5, mp(-400), 5, 400); g.fillRect(mp(-400), mp(q) - 2.5, 400, 5); }
+  for (const it of items) { const k = MARK[it.type]; if (!k) continue; g.fillStyle = '#0006'; g.fillRect(mp(it.x0) - k[1] / 2 + 1.5, mp(it.z0) - k[2] / 2 + 1.5, k[1], k[2]); g.fillStyle = k[0]; g.fillRect(mp(it.x0) - k[1] / 2, mp(it.z0) - k[2] / 2, k[1], k[2]); }
 }
 function drawMap() {
-  map.drawImage(mapBase, 0, 0); const x = mp(storm.x), y = mp(storm.z), q = 5 + U.s.value * 2;
-  if (zone) { map.fillStyle = '#ff3a22aa'; map.beginPath(); map.arc(mp(zone.x), mp(zone.z), 9, 0, 7); map.fill(); }
-  map.fillStyle = '#fff'; map.strokeStyle = '#111'; map.lineWidth = 3; map.beginPath(); map.arc(x, y, q, 0, 7); map.stroke(); map.fill();
+  const W = mapEl.width, span = mapBig ? 1200 : 420, k = W / span, cx = mapBig ? 600 : clamp(mp(storm.x), span / 2, 1200 - span / 2), cy = mapBig ? 600 : clamp(mp(storm.z), span / 2, 1200 - span / 2);
+  const X = v => (mp(v) - cx) * k + W / 2, Y = v => (mp(v) - cy) * k + W / 2, dot = (x, y, q, fillS, line) => { map.beginPath(); map.arc(x, y, q, 0, 7); map.fillStyle = fillS; map.fill(); if (line) { map.strokeStyle = line; map.lineWidth = W / 90; map.stroke(); } };
+  map.drawImage(mapBase, cx - span / 2, cy - span / 2, span, span, 0, 0, W, W);
+  if (mapBig) { map.font = `800 ${W / 26}px Overpass, Arial, sans-serif`; map.textAlign = 'center'; map.lineWidth = W / 130; map.strokeStyle = '#000b'; map.fillStyle = '#fff'; for (const [n, x, z] of [['Downtown', 0, -215], ['Suburbs', 0, -420], ['Farmland', 0, -960], ['Farmland', 0, 1010]]) { map.strokeText(n, X(x), Y(z)); map.fillText(n, X(x), Y(z)); } }
+  if (zone) dot(X(zone.x), Y(zone.z), Math.max(zone.r / 2 * k, W / 40), '#ff3a2299', '#ff3a22');
+  if (goal) { const e = W * .05, x = clamp(X(goal.it.x0), e, W - e), y = clamp(Y(goal.it.z0), e, W - e), q = W / 24 * (1 + .15 * Math.sin(U.t.value * 6)); map.save(); map.translate(x, y); map.rotate(Math.PI / 4); map.fillStyle = '#ffd23c'; map.strokeStyle = '#17211f'; map.lineWidth = W / 90; map.fillRect(-q * .8, -q * .8, q * 1.6, q * 1.6); map.strokeRect(-q * .8, -q * .8, q * 1.6, q * 1.6); map.restore(); }
+  const x = X(storm.x), y = Y(storm.z), q = Math.max(W / 34, 10.5 * U.s.value / 2 * k), v = Math.hypot(storm.vx, storm.vz);
+  if (v > 5) { const c = storm.vx / v, n = storm.vz / v, t = q + W / 18; map.beginPath(); map.moveTo(x + c * t, y + n * t); map.lineTo(x + n * q * .8, y - c * q * .8); map.lineTo(x - n * q * .8, y + c * q * .8); map.fillStyle = '#fff'; map.fill(); }
+  dot(x, y, q, '#fff', '#17211f');
+  map.save(); map.translate(x, y); map.rotate(-U.t.value * 5); map.strokeStyle = '#4c5a5a'; map.lineWidth = W / 110; map.beginPath(); for (let i = 0; i < 22; i++) { const a = i * .5, u = q * .8 * i / 22; map.lineTo(Math.cos(a) * u, Math.sin(a) * u); } map.stroke(); map.restore();
 }
+$('mapBtn').onclick = () => { mapBig = !mapBig; $('mapBtn').classList.toggle('big', mapBig); $('mapBtn').setAttribute('aria-label', mapBig ? 'Shrink map' : 'Enlarge map'); mapEl.width = mapEl.height = mapBig ? 1000 : 340; if (mode === 'play') drawMap(); };
+
+/* bonus target: worth points and extra seconds */
+let goal = null, goalWait = 6;
+const NAMES = { barn: 'Barn', silo: 'Silos', store: 'Store', midrise: 'Apartments', water: 'Water tower' };
+function chooseGoal() {
+  const ef = level(), want = ef < 2 ? [] : ef < 3 ? ['barn', 'house'] : ef < 4 ? ['barn', 'silo', 'store', 'water', 'midrise'] : ['store', 'water', 'midrise', 'tower', 'silo'];
+  const near = items.filter(it => it.state === 'idle' && !it.drive && (want.length ? want.some(w => it.type.startsWith(w)) : it.type === (ef ? 'pickup' : 'hay') || it.type === (ef ? 'sedan' : 'cow'))).map(it => [Math.hypot(it.x0 - storm.x, it.z0 - storm.z), it]).filter(q => q[0] > 130).sort((p, q) => p[0] - q[0]).slice(0, 14);
+  if (!near.length) return;
+  const it = pick(near)[1]; goal = { it, name: NAMES[it.type] || (it.type.startsWith('tower') ? 'Skyscraper' : it.type.startsWith('house') ? 'House' : it.type === 'cow' ? 'Prize cow' : it.type === 'hay' ? 'Hay bale' : 'Parked car') };
+}
+function showGoal() {
+  const el = $('goal'); if (!goal || mode !== 'play') { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden'); const it = goal.it; vA.set(it.x0, (it.T.tall || 7) + 7, it.z0).project(camera);
+  const back = vA.z > 1; let x = vA.x, y = vA.y; if (back) { x = -x; y = -Math.abs(y) - 1; }
+  const mx = 1 - 170 / innerWidth, up = 1 - 270 / innerHeight, dn = 1 - 110 / innerHeight, off = back || Math.abs(x) > mx || y > up || y < -dn; let px = clamp(x, -mx, mx), py = clamp(y, -dn, up);
+  if (px > .35 && py < -.35 && off) px = .35;
+  el.style.transform = `translate(${(px + 1) / 2 * innerWidth}px, ${(1 - py) / 2 * innerHeight}px) translate(-50%, -100%)`;
+  $('goalText').textContent = `${goal.name}, ${Math.round(Math.hypot(it.x0 - storm.x, it.z0 - storm.z) / 10) * 10} m`;
+  $('goalArrow').style.transform = `rotate(${off ? Math.atan2(-(y - py) * innerHeight, (x - px) * innerWidth) - Math.PI / 2 : 0}rad)`;
+}
+
+/* ================= sound, all synthesised ================= */
+const saved = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+let snd = null, muted = saved.get('tornado-muted') === '1', nextHit = 0;
+function audio() {
+  if (snd) { snd.ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  const ctx = new AC(), n = ctx.sampleRate * 5, noise = ctx.createBuffer(1, n, ctx.sampleRate), brown = ctx.createBuffer(1, n, ctx.sampleRate), w = noise.getChannelData(0), b = brown.getChannelData(0); let q = 0;
+  for (let i = 0; i < n; i++) { w[i] = rnd() * 2 - 1; q = (q + .02 * w[i]) / 1.02; b[i] = q * 3.4; }
+  for (let i = 0; i < 4000; i++) { const k = i / 4000; b[n - 4000 + i] = b[n - 4000 + i] * (1 - k) + b[0] * k; }
+  const master = ctx.createGain(), squash = ctx.createDynamicsCompressor(); master.gain.value = muted ? 0 : .8; master.connect(squash).connect(ctx.destination);
+  const loop = (buf, type, freq, Q, rate) => { const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = buf; src.loop = true; src.playbackRate.value = rate; f.type = type; f.frequency.value = freq; f.Q.value = Q; g.gain.value = 0; src.connect(f).connect(g).connect(master); src.start(0, rnd() * 4); return { f, g }; };
+  snd = { ctx, master, noise, brown, roar: loop(brown, 'lowpass', 240, .5, .8), growl: loop(brown, 'bandpass', 85, 1.4, .55), wind: loop(noise, 'bandpass', 620, 1.1, 1), howl: loop(noise, 'bandpass', 420, 14, .9), rain: loop(noise, 'highpass', 5200, .4, 1) };
+}
+function burst(buf, type, f0, f1, len, vol, wait = 0, rate = 1) {
+  if (!snd || muted || snd.ctx.state !== 'running') return; const c = snd.ctx, at = c.currentTime + wait, src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  src.buffer = buf; src.playbackRate.value = rate; f.type = type; f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + len); g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + .012); g.gain.exponentialRampToValueAtTime(.0001, at + len);
+  src.connect(f).connect(g).connect(snd.master); src.start(at, rnd() * 3); src.stop(at + len + .05);
+}
+function thunder(dist) { if (!snd) return; const far = clamp(dist / 600, 0, 1), wait = far * .8; if (far < .5) burst(snd.noise, 'highpass', 2600, 500, .28, .9 * (1 - far), wait); burst(snd.brown, 'lowpass', 900 - 600 * far, 60, 3.2, 2.2 - far, wait + .03); burst(snd.brown, 'lowpass', 300, 50, 4.2, 1.2, wait + .5, .7); }
+function hit(it) {
+  if (!snd) return; const now = snd.ctx.currentTime, X = it.T; if (now < nextHit && !X.tall) return; nextHit = now + .07;
+  if (X.tall) { burst(snd.brown, 'lowpass', 700, 45, 3.4, 2.2); for (let i = 0; i < 7; i++) burst(snd.noise, 'bandpass', range(500, 2200), 200, .35, .35, i * .16 + rnd() * .1); }
+  else if (X.shred) { burst(snd.noise, 'bandpass', 1700, 260, .5, .6); burst(snd.brown, 'lowpass', 520, 70, .8, 1.3); for (let i = 0; i < 4; i++) burst(snd.noise, 'bandpass', range(900, 3200), 700, .06, .5, rnd() * .4); }
+  else if (X.label === 'vehicle') { burst(snd.noise, 'bandpass', 2600, 900, .22, .4); burst(snd.brown, 'lowpass', 400, 90, .35, .8); }
+  else burst(snd.noise, 'bandpass', X.leafy ? 1300 : 800, 400, .22, .22);
+}
+function mix() {
+  if (!snd) return; const at = snd.ctx.currentTime, S = U.s.value / 4.4, t = U.t.value, v = clamp(Math.hypot(storm.vx, storm.vz) / 70, 0, 1), on = mode === 'play' ? 1 : .55, set = (p, x) => p.setTargetAtTime(x, at, .15);
+  set(snd.roar.g.gain, (.5 + S * .8) * on); set(snd.roar.f.frequency, 170 + S * 260 + v * 90); set(snd.growl.g.gain, (.3 + S * 1.5) * (.75 + .25 * Math.sin(t * 5.2)) * on);
+  set(snd.wind.g.gain, (.035 + v * .05 + S * .03) * on); set(snd.wind.f.frequency, 480 + v * 420 + 160 * Math.sin(t * .9)); set(snd.howl.g.gain, (.05 + .07 * v) * (.5 + .5 * Math.sin(t * .63)) * on); set(snd.howl.f.frequency, 380 + 130 * Math.sin(t * .47) + v * 160); set(snd.rain.g.gain, .012);
+}
+const showMute = () => { $('mute').textContent = muted ? 'Sound off' : 'Sound on'; $('mute').setAttribute('aria-pressed', String(!muted)); };
+$('mute').onclick = () => { muted = !muted; saved.set('tornado-muted', muted ? '1' : '0'); audio(); if (snd) snd.master.gain.setTargetAtTime(muted ? 0 : .8, snd.ctx.currentTime, .05); showMute(); }; showMute();
+document.addEventListener('visibilitychange', () => { if (snd) document.hidden ? snd.ctx.suspend() : snd.ctx.resume(); });
 
 function reset() {
   for (const it of items) Object.assign(it, { x: it.x0, y: 0, z: it.z0, rx: 0, ry: it.ry0, rz: 0, state: 'idle', ruined: false, hp: it.T.hp || 0, fall: 0 });
@@ -850,15 +929,16 @@ function reset() {
   wipe = true; stamps.length = 0; scarX = 1e9; paintMap();
 }
 function start() {
-  reset(); Object.assign(storm, { x: 40, z: 800, vx: 0, vz: 0 });
+  audio(); reset(); chain = chainLeft = bank = 0; goal = null; goalWait = 6; Object.assign(storm, { x: 40, z: 800, vx: 0, vz: 0 });
   power = 1; score = 0; clock = ROUND; tally = {}; zone = null; U.zone.value.z = 0; zoneWait = 9; shownEF = 0; shake = 0; pointer.on = false; U.s.value = 1; mode = 'play'; camReady = false;
-  $('startScreen').classList.add('hidden'); $('gameOverScreen').classList.add('hidden'); $('hud').classList.remove('hidden'); $('map').classList.remove('hidden');
+  $('startScreen').classList.add('hidden'); $('gameOverScreen').classList.add('hidden'); $('hud').classList.remove('hidden'); for (const n of ['mapBtn', 'mute']) $(n).classList.remove('hidden');
 }
 function finish() {
-  mode = 'over'; zone = null; U.zone.value.z = 0; $('final').textContent = Math.round(score).toLocaleString(); $('verdict').textContent = 'The storm passed as an EF' + level() + '.';
-  const list = [['tree', 'trees'], ['cow', 'cows'], ['vehicle', 'vehicles'], ['house', 'houses'], ['barn', 'barns'], ['building', 'buildings'], ['tower', 'towers']].filter(([k]) => tally[k]).map(([k, n]) => tally[k].toLocaleString() + ' ' + (tally[k] === 1 ? k : n));
+  mode = 'over'; zone = null; U.zone.value.z = 0; $('final').textContent = Math.round(score).toLocaleString(); const best = +saved.get('tornado-best') || 0, won = score > best; if (won) saved.set('tornado-best', String(Math.round(score)));
+  $('verdict').textContent = 'The storm passed as an EF' + level() + '. ' + (won ? (best ? 'New best score!' : 'First score on the board.') : 'Your best is ' + best.toLocaleString() + '.');
+  const list = [['tree', 'trees'], ['cow', 'cows'], ['vehicle', 'vehicles'], ['house', 'houses'], ['barn', 'barns'], ['building', 'buildings'], ['tower', 'towers'], ['bonus', 'bonus targets']].filter(([k]) => tally[k]).map(([k, n]) => tally[k].toLocaleString() + ' ' + (tally[k] === 1 ? k : n));
   $('report').textContent = list.length ? 'Taken: ' + list.join(', ') + '.' : 'Nothing much is missing.';
-  $('hud').classList.add('hidden'); $('map').classList.add('hidden'); $('gameOverScreen').classList.remove('hidden');
+  $('hud').classList.add('hidden'); $('mapBtn').classList.add('hidden'); $('goal').classList.add('hidden'); $('gameOverScreen').classList.remove('hidden');
 }
 
 function fly(it, dt) {
@@ -889,7 +969,7 @@ function step(dt) {
   U.s.value += ((mode === 'title' ? 2.2 : 1 + .85 * (power - 1)) - U.s.value) * (1 - Math.exp(-dt * 1.6)); const S = U.s.value;
   U.c.value.set(storm.x, storm.z); const le = 1 - Math.exp(-dt * 1.2);
   U.lean.value.x += (-storm.vx * 1.1 - U.lean.value.x) * le; U.lean.value.y += (-storm.vz * 1.1 - U.lean.value.y) * le;
-  if (Math.hypot(storm.x - scarX, storm.z - scarZ) > 5) { scarX = storm.x; scarZ = storm.z; stamps.push([scarX, scarZ, 17 * S]); const g = mapBase.getContext('2d'); g.fillStyle = '#3a2a1c'; g.beginPath(); g.arc(mp(scarX), mp(scarZ), 1 + S * 1.1, 0, 7); g.fill(); }
+  if (Math.hypot(storm.x - scarX, storm.z - scarZ) > 5) { scarX = storm.x; scarZ = storm.z; stamps.push([scarX, scarZ, 17 * S]); const g = mapBase.getContext('2d'); g.fillStyle = '#3d2c1ee0'; g.beginPath(); g.arc(mp(scarX), mp(scarZ), 5 * S, 0, 7); g.fill(); }
 
   for (const it of drivers) if (it.state === 'idle') { it[it.along] += it.drive * dt; if (Math.abs(it[it.along]) > it.span) it[it.along] = -Math.sign(it.drive) * it.span; }
   const reach = 10.5 * S; tooBigWait -= dt;
@@ -919,12 +999,17 @@ function step(dt) {
   }
   for (const p of puffs) if (p.life > 0) { p.life -= dt * .42; const dx = p.x - storm.x, dz = p.z - storm.z, d = Math.hypot(dx, dz) + 8, w = 900 * S / (d * d + 500); p.x += (p.vx - dz * w * .5 - dx * w * .12) * dt; p.z += (p.vz + dx * w * .5 - dz * w * .12) * dt; p.y += (p.vy + w * 3) * dt; }
 
-  flicker -= dt; if (flicker < 0) { flicker = range(3, 9); U.flash.value = Math.max(U.flash.value, calm ? .08 : range(.2, .5)); }
+  flicker -= dt; if (flicker < 0) { flicker = range(3, 9); U.flash.value = Math.max(U.flash.value, calm ? .08 : range(.2, .5)); if (mode === 'play') thunder(range(500, 900)); }
   U.flash.value *= Math.exp(-dt * 5.5); bounce.intensity = .9 + U.flash.value * 3; PU.hurt.value *= Math.exp(-dt * 2.5);
   if (boltLife > 0) { boltLife -= dt; bolt.material.opacity = clamp(boltLife / .2, 0, 1); if (boltLife <= 0) bolt.visible = false; }
   shake *= Math.exp(-dt * 4);
 
   if (mode === 'play') {
+    if (chainLeft > 0 && (chainLeft -= dt) <= 0) chain = 0;
+    bankWait -= dt; if (bank && bankWait <= 0) { pop('+' + Math.round(bank).toLocaleString(), storm.x + range(-16, 16), 10, storm.z + 12, '#fff', bank > 2500 ? 32 : 24); bank = 0; bankWait = .55; }
+    if (goal && goal.it.state !== 'idle') goal = null;
+    if (!goal && (goalWait -= dt) <= 0) { chooseGoal(); goalWait = 4; }
+    const times = multi(); $('combo').textContent = times > 1 ? times + 'x combo' : ''; $('combo').style.opacity = clamp(chainLeft / .8, .25, 1);
     zoneWait -= dt;
     if (!zone && zoneWait <= 0) { zone = { x: clamp(storm.x + storm.vx * 1.4 + range(-15, 15), -HALF, HALF), z: clamp(storm.z + storm.vz * 1.4 + range(-15, 15), -HALF, HALF), r: 34 + S * 7, left: 2.5 }; }
     if (zone) {
@@ -937,7 +1022,7 @@ function step(dt) {
     $('ef').textContent = 'EF' + now; $('fill').style.transform = `scaleX(${k})`; $('mph').textContent = Math.round(now === 5 ? WIND[5] : WIND[now] + (WIND[now + 1] - WIND[now]) * k) + ' mph';
     drawMap(); if (clock <= 0) finish();
   }
-  follow(dt);
+  follow(dt); showGoal(); mix();
   for (const p of pops) {
     if (p.life <= 0) continue; p.life -= dt * .95; p.y += dt * 11; vA.set(p.x, p.y, p.z).project(camera); p.el.style.opacity = vA.z < 1 ? clamp(p.life * 2.5, 0, 1) : 0;
     p.el.style.transform = `translate(${(vA.x + 1) / 2 * innerWidth}px, ${(1 - vA.y) / 2 * innerHeight}px) translate(-50%, -50%) scale(${1 + Math.max(0, p.life - .8) * 2})`;
