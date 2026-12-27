@@ -78,6 +78,8 @@ const PanelManager = {
 
     // Handle navigation click
     handleNavClick(view) {
+        RanchRenderer.cancelPlacement();
+
         // Update nav buttons
         document.querySelectorAll('.nav-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.view === view);
@@ -260,7 +262,7 @@ const PanelManager = {
         this.closeAll();
         RanchRenderer.setPlacementMode(buildingId);
 
-        NotificationSystem.info('Placement Mode', `Click on the ranch to place ${building.name}. Click again to cancel.`);
+        NotificationSystem.info('Placement Mode', `Click on the ranch to place ${building.name}. Tap Ranch below to cancel.`);
     },
 
     // Update training panel
@@ -287,7 +289,7 @@ const PanelManager = {
                 <div class="training-horse-avatar">${breed.emoji}</div>
                 <div class="training-horse-info">
                     <div class="training-horse-name">${horse.name}</div>
-                    <div class="training-horse-energy">⚡ ${horse.needs.energy}%</div>
+                    <div class="training-horse-energy">⚡ ${Math.floor(horse.needs.energy)}%</div>
                 </div>
             `;
 

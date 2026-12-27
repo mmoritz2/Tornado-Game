@@ -114,6 +114,8 @@ const Game = {
 
         // Deserialize horses
         this.horses = (saveData.horses || []).map(h => Horse.deserialize(h));
+        // Training sessions are not saved, so free any horse saved mid-session
+        this.horses.forEach(h => { h.isTraining = false; });
 
         // Deserialize ranch
         this.ranch = Ranch.deserialize(saveData.ranch);
@@ -127,6 +129,7 @@ const Game = {
     // Start the game
     startGame(isNewGame = false) {
         this.showScreen('game-screen');
+        RanchRenderer.resize(); // canvas has no size until its screen is visible
         this.isRunning = true;
         this.lastUpdate = Date.now();
 

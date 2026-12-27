@@ -54,8 +54,17 @@ const RanchRenderer = {
         if (typeof Game !== 'undefined' && Game.ranch) {
             const ranchWidth = Game.ranch.gridWidth * this.tileSize;
             const ranchHeight = Game.ranch.gridHeight * this.tileSize;
-            this.offsetX = (this.canvas.width - ranchWidth * this.zoom) / 2;
-            this.offsetY = (this.canvas.height - ranchHeight * this.zoom) / 2;
+            // Fill the view with ranch, centred on the first stable where possible
+            this.zoom = clamp(Math.max(this.canvas.width / ranchWidth, this.canvas.height / ranchHeight), 0.5, 2);
+            const stable = Game.ranch.getStables()[0];
+            const size = stable ? BUILDINGS[stable.id].size : null;
+            const focusX = stable ? (stable.x + size.width / 2) * this.tileSize : ranchWidth / 2;
+            const focusY = stable ? (stable.y + size.height / 2) * this.tileSize : ranchHeight / 2;
+            const place = (view, ranchSize, focus) => view >= ranchSize
+                ? (view - ranchSize) / 2
+                : clamp(view / 2 - focus * this.zoom, view - ranchSize, 0);
+            this.offsetX = place(this.canvas.width, ranchWidth * this.zoom, focusX);
+            this.offsetY = place(this.canvas.height, ranchHeight * this.zoom, focusY);
         }
     },
 
@@ -131,7 +140,8 @@ const RanchRenderer = {
                 );
 
                 // Add some grass detail
-                if (Math.random() < 0.1 && !ranch.grid[y][x]) {
+                // (position-based so it stays put between frames)
+                if ((x * 7 + y * 13) % 10 === 0 && !ranch.grid[y][x]) {
                     this.drawGrassDetail(x * this.tileSize, y * this.tileSize);
                 }
             }
@@ -146,7 +156,7 @@ const RanchRenderer = {
 
         // Random grass tuft
         const tufts = ['🌿', '🌱', ''];
-        const tuft = tufts[Math.floor(Math.random() * tufts.length)];
+        const tuft = tufts[Math.floor((x + y) / this.tileSize) % tufts.length];
         if (tuft) {
             ctx.fillText(tuft, x + 10, y + 40);
         }
@@ -389,6 +399,7 @@ const RanchRenderer = {
     // Mouse event handlers
     onMouseDown(e) {
         this.isDragging = true;
+        this.dragDistance = 0;
         this.lastMouseX = e.clientX;
         this.lastMouseY = e.clientY;
     },
@@ -405,6 +416,7 @@ const RanchRenderer = {
         if (this.isDragging && !this.selectedBuilding) {
             const deltaX = e.clientX - this.lastMouseX;
             const deltaY = e.clientY - this.lastMouseY;
+            this.dragDistance += Math.abs(deltaX) + Math.abs(deltaY);
             this.offsetX += deltaX;
             this.offsetY += deltaY;
             this.lastMouseX = e.clientX;
@@ -433,6 +445,22 @@ const RanchRenderer = {
             return;
         }
 
+        // Releasing after a pan is not a click
+        if (this.dragDistance > 5) return;
+
+        // Horses stand in front of buildings, so check them first
+        const clickedHorse = Game.horses.find((horse, index) => {
+            const pos = this.getHorsePosition(horse, index);
+            return Math.hypot(
+                mouseX - (pos.x * this.zoom + this.offsetX),
+                mouseY - (pos.y * this.zoom + this.offsetY)
+            ) < 30;
+        });
+        if (clickedHorse) {
+            PanelManager.showHorseDetail(clickedHorse);
+            return;
+        }
+
         // Check if clicked on a building
         if (typeof Game !== 'undefined' && Game.ranch) {
             const placed = Game.ranch.getBuildingAt(gridPos.x, gridPos.y);
@@ -442,26 +470,6 @@ const RanchRenderer = {
                     PanelManager.showBuildingInfo(placed);
                 }
             }
-        }
-
-        // Check if clicked on a horse
-        if (typeof Game !== 'undefined' && Game.horses) {
-            Game.horses.forEach((horse, index) => {
-                const pos = this.getHorsePosition(horse, index);
-                const screenPos = {
-                    x: pos.x * this.zoom + this.offsetX,
-                    y: pos.y * this.zoom + this.offsetY
-                };
-                const distance = Math.sqrt(
-                    Math.pow(mouseX - screenPos.x, 2) +
-                    Math.pow(mouseY - screenPos.y, 2)
-                );
-                if (distance < 30) {
-                    if (typeof PanelManager !== 'undefined') {
-                        PanelManager.showHorseDetail(horse);
-                    }
-                }
-            });
         }
     },
 
