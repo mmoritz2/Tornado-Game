@@ -16,6 +16,7 @@ const Ride = {
     paused: false,
     keys: {},
     selectedHorse: null,
+    jumpSolids: [],
 
     // ---------------------------------------------------------------- setup
 
@@ -24,7 +25,6 @@ const Ride = {
         screen.id = 'ride-screen';
         screen.className = 'hidden';
         screen.innerHTML = `
-            <canvas id="ride-canvas"></canvas>
             <div id="ride-loading">Saddling up...</div>
             <div id="ride-top">
                 <button id="ride-exit" class="ride-chip" aria-label="Leave ride">✕ Leave</button>
@@ -54,7 +54,7 @@ const Ride = {
         document.getElementById('game-container').appendChild(screen);
         this.screen = screen;
         this.ui = {};
-        ['loading', 'count', 'count-label', 'time', 'faults', 'faults-chip', 'message', 'gait', 'stamina', 'map', 'canvas']
+        ['loading', 'count', 'count-label', 'time', 'faults', 'faults-chip', 'message', 'gait', 'stamina', 'map']
             .forEach(id => { this.ui[id] = document.getElementById(`ride-${id}`); });
         this.pips = screen.querySelectorAll('.ride-pips i');
         this.jumpButton = screen.querySelector('[data-ride=jump]');
@@ -86,7 +86,6 @@ const Ride = {
         });
         window.addEventListener('keyup', e => map[e.code] && this.release(map[e.code]));
         window.addEventListener('blur', () => { this.keys = {}; });
-        window.addEventListener('resize', () => this.active && this.resize());
     },
 
     press(name) {
@@ -112,7 +111,8 @@ const Ride = {
         return null;
     },
 
-    async start(horse, courseId) {
+    // from: where the horse is standing, when you mount it on the ranch
+    async start(horse, courseId, from = null) {
         const reason = this.blocked(horse, courseId);
         if (reason) {
             NotificationSystem.warning('Not right now', reason);
@@ -123,6 +123,7 @@ const Ride = {
         this.paused = true;
         this.horse = horse;
         this.courseId = courseId;
+        this.from = from;
         this.course = RIDE_COURSES[courseId] || null;
         horse.isResting = false;
         this.screen.classList.remove('hidden');
@@ -130,9 +131,11 @@ const Ride = {
         this.startAudio();
 
         try {
-            await Horse3D.load();
+            await Stage.load();
             await new Promise(resolve => setTimeout(resolve, 30)); // let the loading text paint
             if (!this.active) return;
+            this.rider = this.rider?.info.id === People.mine ? this.rider : await People.create(People.mine);
+            this.rider.addHelmet();
             this.setUpScene();
         } catch (error) {
             console.error('Ride failed to start:', error);
@@ -146,7 +149,7 @@ const Ride = {
         const loop = now => {
             if (!this.active) return;
             const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
-            this.keepSmooth(now - this.lastFrame);
+            Stage.keepSmooth(now - this.lastFrame);
             this.lastFrame = now;
             if (!this.paused && !ModalManager.isOpen && !document.hidden) this.update(dt);
             this.draw();
@@ -156,22 +159,23 @@ const Ride = {
         this.say(this.course ? 'Follow the numbers. Speed up to a canter!' : 'Find the 12 golden horseshoes!', 4);
     },
 
+    // Put the jumps in the shared world
+    prepare() {
+        if (this.scene) return;
+        this.scene = Stage.scene;
+        this.camera = Stage.camera;
+        this.addMarkers();
+        this.arrow.visible = this.zone.visible = false;
+        this.course = null;
+        this.buildCourse();
+    },
+
     setUpScene() {
-        const lowPower = isMobile();
-        if (!this.renderer) {
-            this.renderer = new THREE.WebGLRenderer({ canvas: this.ui.canvas, antialias: true, powerPreference: 'high-performance' });
-            this.renderer.outputEncoding = THREE.sRGBEncoding;
-            this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            this.renderer.toneMappingExposure = 0.92;
-            this.renderer.shadowMap.enabled = true;
-            this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1.5 : 2));
-            this.scene = RideWorld.build(lowPower);
-            this.camera = new THREE.PerspectiveCamera(52, 1, 0.1, 1200);
-            this.addMarkers();
-        }
+        Buildings3D.sync();
+        this.prepare();
         if (this.mount) this.scene.remove(this.mount.root);
         this.mount = Horse3D.create({ breedId: this.horse.breedId, color: this.horse.color, rider: true });
+        this.hideJockey();
         Object.values(this.mount.actions).forEach(action => action.play().setEffectiveWeight(0));
         this.scene.add(this.mount.root);
         this.weights = { idle: 1, walk: 0, trot: 0, canter: 0, gallop: 0 };
@@ -185,19 +189,21 @@ const Ride = {
         Object.assign(this, {
             gear: 0, speed: 0, turn: 0, phase: 0, clock: 0, time: 0, faults: 0, refusals: 0, knocked: 0, next: 0,
             stamina: 100, air: null, landing: 0, started: false, finished: false, found: 0, messageTime: 0, view: this.view || 0,
-            beat: -1, pitch: 0
+            beat: -1, pitch: 0, fold: 0
         });
         this.keys = {};
         this.showRider();
         this.buildCourse();
-        this.position = this.course ? new THREE.Vector3(-38, 0, 21) : new THREE.Vector3(4, 0, 46);
-        this.heading = this.course ? Math.PI / 2 : 0.5;
+        const from = this.from || { x: 0, z: 38, heading: Math.PI };
+        this.position = this.course ? new THREE.Vector3(-38, 0, 21) : new THREE.Vector3(from.x, 0, from.z);
+        this.heading = this.course ? Math.PI / 2 : from.heading;
         this.position.y = RideWorld.height(this.position.x, this.position.z);
         this.cameraAt = null;
         RideWorld.gate.visible = !!this.course;
         this.ui['count-label'].textContent = this.course ? 'Jump' : 'Found';
         this.ui['faults-chip'].style.display = this.course ? '' : 'none';
-        this.resize();
+        if (Walk.person) Walk.person.root.visible = false;
+        Stage.attach(this.screen);
         this.update(0);
     },
 
@@ -214,20 +220,24 @@ const Ride = {
             x, z, angle, style, number: i + 1, height: h * (i === 0 ? 0.85 : 1)
         }));
         if (!this.course) {
-            [[25, 70, 0.6], [78, 38, 1.7], [82, -45, 2.6], [10, -88, -1.5], [-75, -50, -0.7], [-88, 15, 0.2]].forEach(([x, z, angle]) =>
+            [[70, 20, 1.2], [78, -45, 2.6], [10, -72, -1.5], [-75, -50, -0.7], [-85, 15, 0.2], [-72, 95, 0.9]].forEach(([x, z, angle]) =>
                 this.jumps.push(RideWorld.jump({ x, z, angle, style: 'log', height: 0.65 })));
         }
         this.jumps.forEach(jump => this.scene.add(jump.group));
+        // Walkers and loose horses go round the jumps
+        this.jumpSolids = this.jumps.flatMap(jump => [-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4].map(side => ({
+            x: jump.x + Math.cos(jump.angle) * side, z: jump.z - Math.sin(jump.angle) * side, r: 0.4 + jump.depth / 2
+        })));
 
         this.shoes = [];
-        if (!this.course) {
+        if (!this.course && this.active) {
             const gold = new THREE.MeshStandardMaterial({ color: '#ffc93c', roughness: 0.25, metalness: 0.6, emissive: '#6b4a00' });
             const shape = new THREE.TorusGeometry(0.42, 0.09, 8, 24, Math.PI * 1.55).rotateZ(-Math.PI * 1.275 + Math.PI);
             const rnd = RideWorld.random(Math.floor(Math.random() * 1e9));
             while (this.shoes.length < 12) {
-                const a = (this.shoes.length + rnd() * 0.7) / 12 * Math.PI * 2, r = 64 + rnd() * 80;
-                const x = Math.cos(a) * r, z = Math.sin(a) * r;
-                if (this.obstacleAt(x, z, 2)) continue;
+                const a = (this.shoes.length + rnd() * 0.7) / 12 * Math.PI * 2, r = 90 + rnd() * 52;
+                const x = Math.cos(a) * r, z = Math.sin(a) * r + RideWorld.MIDDLE;
+                if (!RideWorld.isClear(x, z, 2)) continue;
                 const shoe = new THREE.Mesh(shape, gold);
                 shoe.position.set(x, RideWorld.height(x, z) + 1.5, z);
                 shoe.castShadow = true;
@@ -270,28 +280,6 @@ const Ride = {
         this.dustNext = 0;
     },
 
-    // Lower the resolution step by step if this device cannot keep up
-    keepSmooth(ms) {
-        if (document.hidden || ms > 500) return;
-        this.frames = (this.frames || 0) + 1;
-        this.frameTotal = (this.frameTotal || 0) + ms;
-        if (this.frames < 60) return;
-        const average = this.frameTotal / this.frames, ratio = this.renderer.getPixelRatio();
-        this.frames = this.frameTotal = 0;
-        if (average > 26 && ratio > 0.6) {
-            this.renderer.setPixelRatio(Math.max(0.6, ratio * 0.8));
-            this.resize();
-        }
-    },
-
-    resize() {
-        const w = this.screen.clientWidth, h = this.screen.clientHeight;
-        this.renderer.setSize(w, h, false);
-        this.camera.aspect = w / h;
-        this.camera.fov = w < h ? 66 : 52;
-        this.camera.updateProjectionMatrix();
-    },
-
     // ---------------------------------------------------------------- riding
 
     forward() {
@@ -331,14 +319,10 @@ const Ride = {
         return { along: dx * s + dz * c - jump.depth / 2, side: dx * c - dz * s };
     },
 
-    obstacleAt(x, z, margin) {
-        if (Math.hypot(x - RideWorld.barn.x, z - RideWorld.barn.z) < RideWorld.barn.r + margin) return RideWorld.barn;
-        return RideWorld.trees.find(t => Math.abs(t.x - x) < 3 && Math.abs(t.z - z) < 3 && Math.hypot(t.x - x, t.z - z) < 0.5 + margin);
-    },
-
     update(dt) {
         this.clock += dt;
         RideWorld.time.value += dt;
+        if (Walk.active) Walk.live(dt, this.position);
         if (this.started && !this.finished) this.time += dt;
 
         // Pace
@@ -386,6 +370,8 @@ const Ride = {
         }
         this.dropRails(dt);
         this.animate(dt);
+        this.fold += ((this.air ? Math.sin(Math.PI * this.air.t / this.air.length) : this.speed > 7.5 ? 0.35 : 0) - this.fold) * Math.min(1, dt * 9);
+        this.rider.ride(this.mount, dt, this.fold);
         this.updateMarkers();
         this.updateDust(dt);
         this.updateCamera(dt);
@@ -426,20 +412,8 @@ const Ride = {
             else z = Math.sign(from.z) * (az + pad);
         }
 
-        // Trees and barn
-        const hit = this.obstacleAt(x, z, 0.7);
-        if (hit) {
-            const r = (hit.r || 0.5) + 0.7, d = Math.hypot(x - hit.x, z - hit.z) || 1;
-            x = hit.x + (x - hit.x) / d * r;
-            z = hit.z + (z - hit.z) / d * r;
-        }
-
-        // Edge of the world
-        const out = Math.hypot(x, z);
-        if (out > RideWorld.EDGE) {
-            x *= RideWorld.EDGE / out;
-            z *= RideWorld.EDGE / out;
-        }
+        // Trees, buildings and the edge of the world. A good jump clears a ranch fence
+        [x, z] = RideWorld.collide(x, z, 0.75, [], this.lift() > 0.55);
 
         // Rubbing along something slows the horse down
         const travelled = Math.hypot(x - from.x, z - from.z);
@@ -587,15 +561,7 @@ const Ride = {
 
     // Rotate a bone about one of the horse's own axes (x = sideways, y = up, z = forwards)
     bend(bone, axis, angle) {
-        if (!bone || !angle) return;
-        const world = this._parent || (this._parent = new THREE.Quaternion());
-        const model = this._model || (this._model = new THREE.Quaternion());
-        const turn = this._turn || (this._turn = new THREE.Quaternion());
-        const line = this._line || (this._line = new THREE.Vector3());
-        bone.parent.getWorldQuaternion(world);
-        this.mount.model.getWorldQuaternion(model);
-        line.set(+(axis === 'x'), +(axis === 'y'), +(axis === 'z')).applyQuaternion(model).applyQuaternion(world.invert());
-        bone.quaternion.premultiply(turn.setFromAxisAngle(line, angle));
+        Rig.bend(this.mount.model, bone, axis, angle);
     },
 
     poseJump(bones, t) {
@@ -675,8 +641,13 @@ const Ride = {
 
     // In the rider's-eye view the rider would block the camera
     showRider() {
+        this.rider.root.visible = this.view !== 2;
+    },
+
+    // The horse model comes with a jockey. Your own character rides instead, copying the jockey's seat
+    hideJockey() {
         this.mount.model.traverse(node => {
-            if (node.isMesh && /^(Silks|Sleeves|Cap|Skin|Gloves|Breeches)$/.test(node.material.name)) node.visible = this.view !== 2;
+            if (node.isMesh && /^(Silks|Sleeves|Cap|Skin|Gloves|Breeches|Boots)$/.test(node.material.name)) node.visible = false;
         });
     },
 
@@ -703,15 +674,11 @@ const Ride = {
         this.lookAt.lerp(look, this.view === 2 ? 1 : 1 - Math.exp(-dt * 9));
         this.camera.position.copy(this.cameraAt);
         this.camera.lookAt(this.lookAt);
-        RideWorld.sky.position.copy(this.camera.position);
-        // Centre the grass ahead of the camera, where it can be seen
-        RideWorld.centre.value.set(this.camera.position.x + f.x * 14, 0, this.camera.position.z + f.z * 14);
-        RideWorld.sun.target.position.copy(p);
-        RideWorld.sun.position.copy(p).add(RideWorld.sunOffset);
+        RideWorld.follow(this.camera, p, this.view === 1 ? { x: -right.x, z: -right.z } : f);
     },
 
     draw() {
-        if (this.renderer && this.mount) this.renderer.render(this.scene, this.camera);
+        if (this.mount) Stage.render();
     },
 
     say(text, seconds) {
@@ -738,18 +705,21 @@ const Ride = {
 
     drawMap() {
         const canvas = this.ui.map, ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
-        const scale = this.course ? W / 108 : H / (RideWorld.EDGE * 2.1);
+        const scale = this.course ? W / 108 : H / 350;
         // The rider starts at the bottom of the map, so +z points down and +x points right
-        const at = (x, z) => [W / 2 + x * scale, H / 2 + z * scale];
+        const middle = this.course ? 0 : RideWorld.MIDDLE;
+        const at = (x, z) => [W / 2 + x * scale, H / 2 + (z - middle) * scale];
         ctx.clearRect(0, 0, W, H);
         const { x: ax, z: az } = RideWorld.ARENA;
         const [l, t] = at(-ax, -az);
         ctx.fillStyle = 'rgba(226,208,170,.92)';
         ctx.fillRect(l, t, ax * 2 * scale, az * 2 * scale);
         if (!this.course) {
-            const [bx, bz] = at(RideWorld.barn.x, RideWorld.barn.z);
-            ctx.fillStyle = '#8d3b2c';
-            ctx.fillRect(bx - 11, bz - 5, 22, 10);
+            Buildings3D.sites.forEach(({ at: b }) => {
+                const [bx, bz] = at(b.x - b.w / 2, b.z - b.d / 2);
+                ctx.fillStyle = '#8d3b2c';
+                ctx.fillRect(bx, bz, b.w * scale, b.d * scale);
+            });
             this.shoes.forEach(shoe => {
                 const [x, z] = at(shoe.position.x, shoe.position.z);
                 ctx.fillStyle = '#ffc93c';
@@ -952,6 +922,20 @@ const Ride = {
         this.resultShown = false;
         this.keys = {};
         this.screen.classList.add('hidden');
+        if (this.mount) {
+            const horse = this.horse, stay = !this.course, position = this.position.clone(), heading = this.heading;
+            this.scene.remove(this.mount.root);
+            this.mount = null;
+            this.course = null;
+            RideWorld.gate.visible = false;
+            this.arrow.visible = this.zone.visible = false;
+            this.dust.forEach(puff => { puff.userData.life = 0; puff.material.opacity = 0; });
+            this.buildCourse();
+            if (Walk.active) {
+                Walk.dismount(horse, position, heading, stay);
+                PanelManager.handleNavClick('ranch');
+            }
+        }
         this.ui.message.classList.remove('show');
         Game.updateUI();
         PanelManager.updateRidePanel();

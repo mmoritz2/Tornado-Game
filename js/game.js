@@ -21,6 +21,8 @@ const Game = {
         PanelManager.init();
         RanchRenderer.init();
         Ride.init();
+        Walk.init();
+        this.setUpCharacters();
         Horse3D.init();
 
         // Check for existing save
@@ -69,6 +71,13 @@ const Game = {
         });
     },
 
+    // Character choice on the new game screen
+    setUpCharacters() {
+        const box = document.getElementById('character-choice');
+        box.innerHTML = People.choices(People.list[0].id);
+        People.listenToChoices(box);
+    },
+
     // Show a screen
     showScreen(screenId) {
         document.querySelectorAll('.screen').forEach(screen => {
@@ -83,6 +92,7 @@ const Game = {
         this.state = StorageManager.getDefaultState();
         this.state.player.name = playerName;
         this.state.player.ranchName = ranchName;
+        this.state.player.character = document.querySelector('#character-choice .chosen')?.dataset.character;
 
         // Create ranch
         this.ranch = new Ranch({
@@ -132,6 +142,7 @@ const Game = {
     startGame(isNewGame = false) {
         this.showScreen('game-screen');
         RanchRenderer.resize(); // canvas has no size until its screen is visible
+        Walk.enter();
         this.isRunning = true;
         this.lastUpdate = Date.now();
 

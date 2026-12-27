@@ -79,7 +79,7 @@
 }
 
 #ride-screen.hidden, #ride-loading.hidden { display: none; }
-#ride-canvas { width: 100%; height: 100%; display: block; }
+#stage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 #ride-loading {
     position: absolute;

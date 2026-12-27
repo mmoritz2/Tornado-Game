@@ -80,7 +80,7 @@ const RanchRenderer = {
 
     // Main render function
     render() {
-        if (!this.ctx || typeof Game === 'undefined' || !Game.ranch || Ride.active) return;
+        if (!this.ctx || typeof Game === 'undefined' || !Game.ranch || Ride.active || Walk.active) return;
 
         const ctx = this.ctx;
         const ranch = Game.ranch;
@@ -546,11 +546,13 @@ const RanchRenderer = {
 
     // Set building to place
     setPlacementMode(buildingId) {
+        if (Walk.active) return Walk.startPlacing(buildingId);
         this.selectedBuilding = buildingId;
     },
 
     // Cancel placement mode
     cancelPlacement() {
+        Walk.stopPlacing();
         this.selectedBuilding = null;
     }
 };

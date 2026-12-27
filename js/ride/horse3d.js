@@ -81,6 +81,7 @@ const Horse3D = {
         const colour = hex => new THREE.Color(hex);
         material.color.set('#ffffff');
         material.roughness = 0.62;
+        material.normalScale.setScalar(0.4); // the baked creases are too sharp in sunlight
         if (coat.glow) material.emissive = colour(coat.glow).multiplyScalar(0.12);
         const uniforms = {
             uBody: { value: colour(coat.body) },
@@ -200,6 +201,7 @@ const Horse3D = {
         root.updateMatrixWorld(true);
 
         const extras = {};
+        if (rider) extras.reins = this.addReins(model, bones.Head, tilt);
         if (breedId === 'unicorn') this.addHorn(bones.Head);
         if (breedId === 'pegasus') extras.wings = this.addWings(bones.Back);
 
@@ -209,6 +211,50 @@ const Horse3D = {
             actions[clip.name] = mixer.clipAction(clip);
         });
         return { root, tilt, model, bones, mixer, actions, ...extras };
+    },
+
+    // Replace the model's stiff reins with a pair that runs from the bit to the rider's hands
+    addReins(model, head, tilt) {
+        const bits = [null, null];
+        model.traverse(node => {
+            if (!node.isMesh || !/^Reins/.test(node.name) && !/^Reins/.test(node.parent.name)) return;
+            node.visible = false;
+            const p = node.geometry.attributes.position;
+            for (let i = 0; i < p.count; i++) {
+                const side = p.getX(i) > 0 ? 0 : 1;
+                if (!bits[side] || p.getZ(i) > bits[side].z) bits[side] = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i));
+            }
+        });
+        const material = new THREE.MeshStandardMaterial({ color: '#2c1a10', roughness: 0.7, side: THREE.DoubleSide });
+        return bits.map((bit, side) => {
+            const ring = new THREE.Object3D();
+            ring.position.copy(bit || new THREE.Vector3(side ? -0.07 : 0.07, 1.72, 1.6));
+            ring.updateMatrixWorld(true);
+            head.attach(ring);
+            const geometry = new THREE.BufferGeometry(), index = [];
+            geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(13 * 2 * 3), 3));
+            for (let i = 0; i < 12; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+            geometry.setIndex(index);
+            const strap = new THREE.Mesh(geometry, material);
+            strap.frustumCulled = false;
+            strap.castShadow = true;
+            tilt.add(strap);
+            return { ring, strap };
+        });
+    },
+
+    // Hang one rein between the bit and a hand
+    hangRein({ ring, strap }, tilt, hand) {
+        const a = tilt.worldToLocal(new THREE.Vector3().setFromMatrixPosition(ring.matrixWorld)), b = tilt.worldToLocal(hand.clone());
+        const position = strap.geometry.attributes.position, side = Math.sign(b.x) || 1;
+        for (let i = 0; i <= 12; i++) {
+            const t = i / 12, sag = Math.sin(Math.PI * t);
+            const x = a.x + (b.x - a.x) * t + side * sag * 0.09, y = a.y + (b.y - a.y) * t - sag * 0.07, z = a.z + (b.z - a.z) * t;
+            position.setXYZ(i * 2, x, y + 0.009, z);
+            position.setXYZ(i * 2 + 1, x, y - 0.009, z);
+        }
+        position.needsUpdate = true;
+        strap.geometry.computeVertexNormals();
     },
 
     addHorn(head) {

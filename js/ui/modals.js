@@ -185,7 +185,8 @@ const ModalManager = {
                 <div class="welcome-content">
                     <p>Your dream horse ranch awaits! Here's how to get started:</p>
                     <ul class="welcome-tips">
-                        <li>🏇 <strong>Ride</strong> - Jump courses or explore the countryside in 3D</li>
+                        <li>🚶 <strong>Walk</strong> - Stroll round your ranch, meet your horses and climb on to ride</li>
+                        <li>🏇 <strong>Ride</strong> - Jump courses or explore the countryside</li>
                         <li>🐴 <strong>Horses</strong> - Buy, care for, and train your horses</li>
                         <li>🏠 <strong>Ranch</strong> - Build stables and facilities</li>
                         <li>💪 <strong>Training</strong> - Improve your horses' skills</li>
@@ -247,6 +248,8 @@ const ModalManager = {
         this.show({
             title: '⚙️ Settings',
             content: `
+                <p>Your character</p>
+                <div class="character-row" id="setting-character">${People.choices(People.mine)}</div>
                 <div class="settings-list">
                     <div class="setting-item">
                         <label>
@@ -301,6 +304,7 @@ const ModalManager = {
                 }
             ],
             onShow: (content) => {
+                People.listenToChoices(content.querySelector('#setting-character'), id => Walk.setCharacter(id));
                 content.querySelector('#reset-game-btn').addEventListener('click', () => {
                     this.confirm(
                         'Reset Game?',

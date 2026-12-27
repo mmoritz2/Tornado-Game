@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Star Ranch - Horse Paradise</title>
-    <meta name="claude:search" content="Star Ranch is a browser horse ranch management game. Players buy, feed, groom and train horses, build a ranch and enter competitions for coins and XP. Players also ride their horse in 3D, over show jumping courses or freely through the countryside. The horses are realistic 3D models with true-to-life coats. Also called a horse game, pony game or ranch simulator.">
+    <meta name="claude:search" content="Star Ranch is a browser horse ranch game with a realistic 3D ranch to walk around. Players choose a character, meet their horses, a dog, hens, goats and ranch staff, place stables, pastures and decorations, and buy, feed, groom and train horses. They can climb on any horse to explore the countryside or jump numbered show jumping courses for coins and XP.">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/ride.css">
+    <link rel="stylesheet" href="css/walk.css">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -32,6 +33,8 @@
                 <h2>Welcome to Star Ranch!</h2>
                 <p>What should we call you, rancher?</p>
                 <input type="text" id="player-name" placeholder="Enter your name" maxlength="20">
+                <p>Who will you be?</p>
+                <div class="character-row" id="character-choice"></div>
                 <p>And what will you name your ranch?</p>
                 <input type="text" id="ranch-name" placeholder="Enter ranch name" maxlength="25">
                 <button id="start-adventure-btn" class="btn primary">Start Your Adventure!</button>
@@ -229,9 +232,15 @@
     <script src="js/vendor/GLTFLoader.js"></script>
     <script src="js/vendor/SkeletonUtils.js"></script>
     <script src="js/assets/horse-model.js"></script>
+    <script src="js/assets/portraits.js"></script>
     <script src="js/ride/horse3d.js"></script>
+    <script src="js/ride/assets.js"></script>
     <script src="js/ride/world.js"></script>
+    <script src="js/ride/buildings3d.js"></script>
+    <script src="js/ride/people.js"></script>
+    <script src="js/ride/stage.js"></script>
     <script src="js/ride/ride.js"></script>
+    <script src="js/ride/walk.js"></script>
     <script src="js/render/canvas.js"></script>
     <script src="js/render/horses.js"></script>
     <script src="js/ui/notifications.js"></script>

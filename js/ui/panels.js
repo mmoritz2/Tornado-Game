@@ -267,7 +267,7 @@ const PanelManager = {
         this.closeAll();
         RanchRenderer.setPlacementMode(buildingId);
 
-        NotificationSystem.info('Placement Mode', `Click on the ranch to place ${building.name}. Tap Ranch below to cancel.`);
+        NotificationSystem.info('Placement Mode', `Choose a spot for ${building.name}`);
     },
 
     // Update training panel
