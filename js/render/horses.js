@@ -16,7 +16,7 @@ const HorseRenderer = {
 
         card.innerHTML = `
             <div class="horse-avatar" style="background: ${this.getAvatarGradient(breed.rarity)}">
-                ${breed.emoji}
+                ${Horse3D.photoTag(horse.breedId, horse.color)}
             </div>
             <div class="horse-card-name">${horse.name}</div>
             <div class="horse-card-breed">${breed.name}</div>
@@ -47,7 +47,7 @@ const HorseRenderer = {
 
         return `
             <div class="horse-portrait" style="background: ${this.getAvatarGradient(breed.rarity)}">
-                ${breed.emoji}
+                ${Horse3D.photoTag(horse.breedId, horse.color)}
             </div>
             <div class="horse-details">
                 <h2 id="detail-name">${horse.name}</h2>
@@ -143,8 +143,8 @@ const HorseRenderer = {
         card.dataset.breedId = breedId;
 
         card.innerHTML = `
-            <div class="shop-item-icon" style="background: ${this.getAvatarGradient(breed.rarity)}; border-radius: 50%; padding: 10px;">
-                ${breed.emoji}
+            <div class="shop-item-icon">
+                ${Horse3D.photoTag(breedId, null, 'body')}
             </div>
             <div class="shop-item-name">${breed.name}</div>
             <div class="shop-item-rarity" style="color: ${getRarityColor(breed.rarity)}; font-size: 0.75rem;">

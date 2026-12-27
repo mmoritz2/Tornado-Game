@@ -20,6 +20,8 @@ const Game = {
         ModalManager.init();
         PanelManager.init();
         RanchRenderer.init();
+        Ride.init();
+        Horse3D.init();
 
         // Check for existing save
         if (StorageManager.hasSave()) {
@@ -145,9 +147,7 @@ const Game = {
             if (progress.offlineSeconds > 60) {
                 // Apply offline progress
                 this.horses.forEach(horse => {
-                    if (horse.isResting) {
-                        horse.needs.energy = Math.min(100, horse.needs.energy + progress.energyRegen);
-                    }
+                    horse.needs.energy = Math.min(100, horse.needs.energy + progress.energyRegen);
                 });
                 ModalManager.showOfflineProgress(progress);
             }

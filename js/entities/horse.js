@@ -205,9 +205,9 @@ class Horse {
             this.needs.happiness = Math.max(0, this.needs.happiness - 0.2 * minutes);
         }
 
-        // Energy regenerates when resting
-        if (this.isResting) {
-            this.needs.energy = Math.min(100, this.needs.energy + 1 * minutes);
+        // Energy regenerates slowly on its own, faster when resting
+        if (!this.isTraining) {
+            this.needs.energy = Math.min(100, this.needs.energy + (this.isResting ? 5 : 1) * minutes);
         }
     }
 

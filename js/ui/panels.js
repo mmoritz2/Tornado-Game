@@ -10,6 +10,7 @@ const PanelManager = {
     // Initialize panels
     init() {
         this.panels = {
+            ride: document.getElementById('ride-panel'),
             horses: document.getElementById('horses-panel'),
             shop: document.getElementById('shop-panel'),
             training: document.getElementById('training-panel'),
@@ -93,6 +94,10 @@ const PanelManager = {
         // Show appropriate panel
         this.closeAll();
         switch (view) {
+            case 'ride':
+                this.showPanel('ride');
+                this.updateRidePanel();
+                break;
             case 'horses':
                 this.showPanel('horses');
                 this.updateHorsesList('all');
@@ -286,7 +291,7 @@ const PanelManager = {
             option.dataset.horseId = horse.id;
 
             option.innerHTML = `
-                <div class="training-horse-avatar">${breed.emoji}</div>
+                <div class="training-horse-avatar">${Horse3D.photoTag(horse.breedId, horse.color)}</div>
                 <div class="training-horse-info">
                     <div class="training-horse-name">${horse.name}</div>
                     <div class="training-horse-energy">⚡ ${Math.floor(horse.needs.energy)}%</div>
@@ -428,6 +433,51 @@ const PanelManager = {
         });
     },
 
+    // Update ride panel: pick a horse, then a course
+    updateRidePanel() {
+        const container = document.getElementById('ride-options');
+        if (!container || !Game.state) return;
+        if (Game.horses.length === 0) {
+            container.innerHTML = '<p class="empty-state">You need a horse to ride! Buy one from the shop.</p>';
+            return;
+        }
+        if (!Game.horses.includes(Ride.selectedHorse)) Ride.selectedHorse = Game.horses[0];
+        const horse = Ride.selectedHorse;
+        const card = (id, title, detail, reward) => {
+            const reason = Ride.blocked(horse, id);
+            return `
+                <button class="ride-card ${id}" data-course="${id}" ${reason ? 'disabled' : ''}>
+                    <strong>${title}</strong>
+                    <span>${detail}</span>
+                    <em>${reason || reward}</em>
+                </button>`;
+        };
+        container.innerHTML = `
+            <h3>Your horse</h3>
+            <div class="ride-horses">
+                ${Game.horses.map(h => `
+                    <button class="ride-horse ${h === horse ? 'selected' : ''}" data-horse-id="${h.id}">
+                        ${Horse3D.photoTag(h.breedId, h.color, 'body')}
+                        <strong>${h.name}</strong>
+                        <span>⚡ ${Math.floor(h.needs.energy)}%</span>
+                    </button>`).join('')}
+            </div>
+            <h3>Where to?</h3>
+            ${card('free', 'Free Ride', 'Explore the countryside, jump logs and find 12 golden horseshoes', 'No energy needed')}
+            ${Object.entries(RIDE_COURSES).map(([id, c]) => card(id, c.name,
+                `Show jumping, 8 fences up to ${Math.round(c.height * 100)} cm`,
+                `Win up to 🪙 ${c.coins} and ⭐ ${c.xp} XP. Uses ${c.energy} energy`)).join('')}
+            <p class="ride-help"><b>Keyboard:</b> ↑ ↓ change pace, ← → steer, Space jumps, C changes view.<br><b>Touch:</b> use the buttons on screen.</p>
+        `;
+        container.querySelectorAll('.ride-horse').forEach(button => button.addEventListener('click', () => {
+            Ride.selectedHorse = Game.horses.find(h => h.id === button.dataset.horseId);
+            this.updateRidePanel();
+        }));
+        container.querySelectorAll('.ride-card').forEach(button => button.addEventListener('click', () => {
+            Ride.start(horse, button.dataset.course);
+        }));
+    },
+
     // Show horse detail overlay
     showHorseDetail(horse) {
         const overlay = document.getElementById('horse-info-overlay');
@@ -442,6 +492,15 @@ const PanelManager = {
         // Add action buttons
         const actionsContainer = content.querySelector('#horse-actions');
         if (actionsContainer) {
+            const rideBtn = document.createElement('button');
+            rideBtn.className = 'btn primary';
+            rideBtn.textContent = '🏇 Ride';
+            rideBtn.addEventListener('click', () => {
+                Ride.selectedHorse = horse;
+                this.closeHorseDetail();
+                this.handleNavClick('ride');
+            });
+            actionsContainer.appendChild(rideBtn);
             const actions = CareSystem.getAvailableActions(horse, Game.state.inventory);
             actions.forEach(action => {
                 const btn = document.createElement('button');
@@ -563,8 +622,8 @@ const PanelManager = {
             title: `Buy ${breed.name}?`,
             content: `
                 <div class="buy-horse-preview">
-                    <div class="horse-avatar large" style="background: ${HorseRenderer.getAvatarGradient(breed.rarity)}">
-                        ${breed.emoji}
+                    <div class="buy-horse-photo">
+                        ${Horse3D.photoTag(breedId, null, 'body')}
                     </div>
                     <p>${breed.description}</p>
                     <div class="breed-stats">
@@ -692,7 +751,7 @@ const PanelManager = {
                 const score = CompetitionSystem.calculateScore(h, competition);
                 return `
                             <div class="horse-select-option" data-horse-id="${h.id}">
-                                <span>${breed.emoji}</span>
+                                <span class="horse-select-photo">${Horse3D.photoTag(h.breedId, h.color)}</span>
                                 <span>${h.name}</span>
                                 <span>Est. Score: ${score}</span>
                             </div>

@@ -185,6 +185,7 @@ const ModalManager = {
                 <div class="welcome-content">
                     <p>Your dream horse ranch awaits! Here's how to get started:</p>
                     <ul class="welcome-tips">
+                        <li>🏇 <strong>Ride</strong> - Jump courses or explore the countryside in 3D</li>
                         <li>🐴 <strong>Horses</strong> - Buy, care for, and train your horses</li>
                         <li>🏠 <strong>Ranch</strong> - Build stables and facilities</li>
                         <li>💪 <strong>Training</strong> - Improve your horses' skills</li>

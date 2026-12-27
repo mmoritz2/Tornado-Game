@@ -80,7 +80,7 @@ const RanchRenderer = {
 
     // Main render function
     render() {
-        if (!this.ctx || typeof Game === 'undefined' || !Game.ranch) return;
+        if (!this.ctx || typeof Game === 'undefined' || !Game.ranch || Ride.active) return;
 
         const ctx = this.ctx;
         const ranch = Game.ranch;
@@ -288,7 +288,8 @@ const RanchRenderer = {
             // Draw horse shadow
             ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
             ctx.beginPath();
-            ctx.ellipse(pos.x, pos.y + 20, 15, 5, 0, 0, Math.PI * 2);
+            const photo = this.getHorseImage(horse);
+            ctx.ellipse(pos.x, pos.y + (photo ? 37 : 20), photo ? 30 : 15, 5, 0, 0, Math.PI * 2);
             ctx.fill();
 
             // Draw horse emoji
@@ -297,10 +298,19 @@ const RanchRenderer = {
             ctx.font = '32px Arial';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(breed.emoji, pos.x, pos.y + bobY);
+            if (photo) {
+                ctx.save();
+                ctx.translate(pos.x, pos.y);
+                if (pos.flip) ctx.scale(-1, 1);
+                ctx.drawImage(photo, -48, -48, 96, 96);
+                ctx.restore();
+            } else {
+                ctx.fillText(breed.emoji, pos.x, pos.y + bobY);
+            }
 
             // Draw status indicators
             if (horse.needsCare()) {
+                ctx.fillStyle = '#000';
                 ctx.font = '16px Arial';
                 ctx.fillText('❗', pos.x + 15, pos.y - 15);
             }
@@ -313,6 +323,15 @@ const RanchRenderer = {
                 ctx.fillText('💪', pos.x + 15, pos.y - 15);
             }
         });
+    },
+
+    // Portrait of a horse for the ranch view, once it has been rendered
+    getHorseImage(horse) {
+        const url = Horse3D.photo(horse.breedId, horse.color, 'body');
+        if (!url) return null;
+        this.horseImages = this.horseImages || {};
+        const image = this.horseImages[url] || (this.horseImages[url] = Object.assign(new Image(), { src: url }));
+        return image.complete ? image : null;
     },
 
     // Get position for a horse
@@ -332,13 +351,15 @@ const RanchRenderer = {
         const stable = stables[stableIndex];
         const building = BUILDINGS[stable.id];
 
-        const horseInStable = Math.floor(index / stables.length);
-        const stableWidth = building.size.width * this.tileSize;
-        const stableHeight = building.size.height * this.tileSize;
+        // Horses graze in rows in front of their stable, wandering a little
+        const spot = Math.floor(index / stables.length);
+        const time = Date.now() / 1000;
+        const wander = Math.sin(time * 0.12 + index * 2.1);
 
         return {
-            x: stable.x * this.tileSize + stableWidth / 2 + (horseInStable % 2) * 30 - 15,
-            y: stable.y * this.tileSize + stableHeight / 2 + Math.floor(horseInStable / 2) * 30
+            x: (stable.x + building.size.width / 2) * this.tileSize + ((spot % 3) - 1) * 112 + wander * 16,
+            y: (stable.y + building.size.height) * this.tileSize + 52 + Math.floor(spot / 3) * 92,
+            flip: Math.cos(time * 0.12 + index * 2.1) < 0
         };
     },
 
@@ -456,7 +477,7 @@ const RanchRenderer = {
             return Math.hypot(
                 mouseX - (pos.x * this.zoom + this.offsetX),
                 mouseY - (pos.y * this.zoom + this.offsetY)
-            ) < 30;
+            ) < 42 * this.zoom;
         });
         if (clickedHorse) {
             PanelManager.showHorseDetail(clickedHorse);

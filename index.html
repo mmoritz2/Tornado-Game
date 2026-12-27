@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Star Ranch - Horse Paradise</title>
-    <meta name="claude:search" content="Star Ranch is a browser horse ranch management game. Players buy, feed, groom and train horses, build a ranch and enter competitions for coins and XP. It has a bright cartoon look with emoji horses on a green grid. Also called a horse game, pony game or ranch simulator.">
+    <meta name="claude:search" content="Star Ranch is a browser horse ranch management game. Players buy, feed, groom and train horses, build a ranch and enter competitions for coins and XP. Players also ride their horse in 3D, over show jumping courses or freely through the countryside. The horses are realistic 3D models with true-to-life coats. Also called a horse game, pony game or ranch simulator.">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/ride.css">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -96,6 +97,10 @@
                     <span class="nav-icon">🏠</span>
                     <span class="nav-label">Ranch</span>
                 </button>
+                <button class="nav-btn" data-view="ride">
+                    <span class="nav-icon">🏇</span>
+                    <span class="nav-label">Ride</span>
+                </button>
                 <button class="nav-btn" data-view="horses">
                     <span class="nav-icon">🐴</span>
                     <span class="nav-label">Horses</span>
@@ -113,6 +118,15 @@
                     <span class="nav-label">Events</span>
                 </button>
             </div>
+        </div>
+
+        <!-- Ride Panel -->
+        <div id="ride-panel" class="side-panel hidden">
+            <div class="panel-header">
+                <h2>🏇 Go Riding</h2>
+                <button class="close-panel-btn">&times;</button>
+            </div>
+            <div class="panel-content" id="ride-options"></div>
         </div>
 
         <!-- Horses Panel -->
@@ -211,6 +225,13 @@
     <script src="js/systems/training.js"></script>
     <script src="js/systems/competition.js"></script>
     <script src="js/systems/breeding.js"></script>
+    <script src="js/vendor/three.min.js"></script>
+    <script src="js/vendor/GLTFLoader.js"></script>
+    <script src="js/vendor/SkeletonUtils.js"></script>
+    <script src="js/assets/horse-model.js"></script>
+    <script src="js/ride/horse3d.js"></script>
+    <script src="js/ride/world.js"></script>
+    <script src="js/ride/ride.js"></script>
     <script src="js/render/canvas.js"></script>
     <script src="js/render/horses.js"></script>
     <script src="js/ui/notifications.js"></script>

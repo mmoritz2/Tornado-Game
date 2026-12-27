@@ -1,0 +1,213 @@
+/* Riding screen, ride menu and horse portraits */
+
+.horse-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.horse-avatar .horse-photo,
+.horse-portrait .horse-photo {
+    border-radius: 50%;
+}
+
+.shop-item-icon .horse-photo { height: 96px; }
+.buy-horse-photo .horse-photo { height: 190px; }
+.training-horse-avatar, .horse-select-photo { width: 52px; height: 52px; flex: none; }
+
+#ride-options h3 { margin: 4px 0 8px; color: var(--text-dark); font-size: 1rem; }
+
+.ride-horses {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 10px;
+    margin-bottom: 8px;
+}
+
+.ride-horse {
+    flex: none;
+    width: 128px;
+    padding: 6px;
+    border: 3px solid #e2e8f0;
+    border-radius: 12px;
+    background: linear-gradient(#d3e6f2 55%, #a9c98d 56%, #b9d59f);
+    font: inherit;
+    color: var(--text-dark);
+    cursor: pointer;
+}
+
+.ride-horse .horse-photo { height: 92px; }
+.ride-horse strong, .ride-horse span { display: block; font-size: 0.85rem; }
+.ride-horse.selected { border-color: var(--primary); }
+
+.ride-card {
+    display: block;
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 12px;
+    text-align: left;
+    font: inherit;
+    color: #fff;
+    cursor: pointer;
+    background: #1c2747;
+}
+
+.ride-card.free { background: #3f6b34; }
+.ride-card.intermediate { background: #28589c; }
+.ride-card.advanced { background: #9c2f2a; }
+.ride-card strong { display: block; font-family: 'Fredoka One', cursive; font-weight: 400; font-size: 1.15rem; }
+.ride-card span, .ride-card em { display: block; font-size: 0.88rem; font-style: normal; }
+.ride-card em { margin-top: 4px; font-weight: 700; }
+.ride-card:hover:not(:disabled) { filter: brightness(1.12); }
+.ride-card:disabled { background: #717b88; cursor: not-allowed; }
+.ride-card:focus-visible, .ride-horse:focus-visible, #ride-screen button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ride-help { font-size: 0.85rem; color: var(--text-medium); line-height: 1.6; }
+
+#ride-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 350;
+    background: #c7dbe8;
+    color: #1c2747;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+#ride-screen.hidden, #ride-loading.hidden { display: none; }
+#ride-canvas { width: 100%; height: 100%; display: block; }
+
+#ride-loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: #c7dbe8;
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.6rem;
+    z-index: 5;
+}
+
+#ride-top {
+    position: absolute;
+    inset: 12px 12px auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.ride-stats { display: flex; gap: 8px; }
+
+.ride-chip {
+    min-height: 44px;
+    padding: 4px 14px;
+    border: 0;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.9);
+    color: #1c2747;
+    font: 700 1rem 'Nunito', sans-serif;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+button.ride-chip { pointer-events: auto; cursor: pointer; }
+.ride-chip small { font-size: 0.75rem; font-weight: 600; line-height: 1; }
+.ride-chip b { font-variant-numeric: tabular-nums; line-height: 1.25; }
+
+#ride-map {
+    position: absolute;
+    top: 68px;
+    right: 12px;
+    width: 173px;
+    height: 120px;
+    border-radius: 12px;
+    background: rgba(102, 138, 74, 0.8);
+    pointer-events: none;
+}
+
+#ride-message {
+    position: absolute;
+    top: 72px;
+    left: 50%;
+    transform: translate(-50%, 8px);
+    max-width: calc(100% - 32px);
+    padding: 8px 20px;
+    border-radius: 12px;
+    background: rgba(28, 39, 71, 0.88);
+    color: #fff;
+    font: 700 1.25rem 'Nunito', sans-serif;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.15s, transform 0.15s;
+    pointer-events: none;
+}
+
+#ride-message.show { opacity: 1; transform: translate(-50%, 0); }
+
+#ride-pace {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    width: 150px;
+    padding: 8px 14px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.9);
+    text-align: center;
+    pointer-events: none;
+}
+
+#ride-gait { font: 700 1.05rem 'Nunito', sans-serif; }
+.ride-pips { display: flex; gap: 4px; margin: 4px 0 6px; }
+.ride-pips i { flex: 1; height: 7px; border-radius: 4px; background: #cdd5df; }
+.ride-pips i.on { background: #28589c; }
+.ride-stamina { height: 5px; border-radius: 4px; background: #cdd5df; overflow: hidden; }
+.ride-stamina i { display: block; height: 100%; background: #e0912a; }
+
+.ride-pad { position: absolute; bottom: 18px; display: flex; gap: 10px; align-items: flex-end; }
+.ride-pad-left { left: 14px; }
+.ride-pad-right { right: 14px; }
+
+.ride-pad button {
+    width: 68px;
+    height: 68px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+    color: #1c2747;
+    font: 700 1.3rem 'Nunito', sans-serif;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.ride-pad button.small { width: 60px; height: 60px; font-size: 0.82rem; }
+.ride-pad button.jump { width: 88px; height: 88px; background: #1c2747; color: #fff; }
+.ride-pad button.jump.ready { background: #2fae58; transform: scale(1.08); }
+.ride-pad button:active { filter: brightness(0.85); }
+
+.ride-stars { font-size: 3rem; line-height: 1.1; color: #f0a91c; }
+.ride-stars span { color: #d5dae2; }
+.ride-result { width: 100%; margin: 10px 0; border-collapse: collapse; text-align: left; }
+.ride-result td { padding: 6px 4px; border-bottom: 1px solid #e2e8f0; }
+.ride-result td:last-child { text-align: right; }
+
+@media (max-width: 640px) {
+    .nav-btn { padding: 8px 6px; }
+    .ride-chip { padding: 4px 10px; font-size: 0.9rem; }
+    #ride-top { inset: 8px 8px auto; gap: 5px; }
+    .ride-stats { gap: 5px; }
+    #ride-map { top: 60px; right: 8px; width: 130px; height: 90px; }
+    #ride-message { top: 160px; font-size: 1.05rem; }
+    #ride-pace { left: 14px; bottom: 98px; width: 146px; transform: none; }
+    .ride-pad-right { flex-wrap: wrap; width: 132px; justify-content: flex-end; }
+    .ride-pad-right .jump { order: 3; }
+}
