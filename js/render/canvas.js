@@ -242,6 +242,7 @@ const RanchRenderer = {
         }
 
         // Draw emoji icon
+        ctx.fillStyle = '#000'; // emoji inherit the fill's opacity
         ctx.font = `${this.tileSize * 0.6}px Arial`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -291,6 +292,7 @@ const RanchRenderer = {
             ctx.fill();
 
             // Draw horse emoji
+            ctx.fillStyle = '#000'; // emoji inherit the fill's opacity
             const breed = HORSE_BREEDS[horse.breedId];
             ctx.font = '32px Arial';
             ctx.textAlign = 'center';

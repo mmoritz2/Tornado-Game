@@ -94,6 +94,7 @@ body {
     height: 100vh;
     position: relative;
     overflow: hidden;
+    overflow: clip; /* hidden can still be scrolled sideways to off-screen panels */
 }
 
 /* ============================================
@@ -1192,7 +1193,6 @@ body {
     box-shadow: var(--shadow-lg);
     min-width: 280px;
     animation: slideInRight 0.3s ease;
-    pointer-events: auto;
 }
 
 .notification.hiding {
@@ -1376,5 +1376,47 @@ body {
 
     .stats-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    #top-bar {
+        padding: var(--spacing-sm);
+        gap: 6px;
+    }
+
+    .resource-display,
+    .top-buttons {
+        gap: 4px;
+    }
+
+    .resource {
+        padding: 2px 4px;
+        font-size: 0.75rem;
+        white-space: nowrap;
+    }
+
+    .resource-icon {
+        font-size: 0.9rem;
+    }
+
+    .ranch-info {
+        flex: 1;
+        min-width: 0;
+        text-align: center;
+    }
+
+    #ranch-name-display {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.9rem;
+    }
+
+    .icon-btn {
+        width: 36px;
+        height: 36px;
+        font-size: 1.1rem;
     }
 }
